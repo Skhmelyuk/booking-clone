@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+.venv
+venv
+__pycache__
+*.pyc
+*.sqlite3
+node_modules
+dist
+backend/media/properties/photos/*
+!backend/media/properties/photos/.gitkeep
+backend/media/properties/3d_renders/*
+!backend/media/properties/3d_renders/.gitkeep
+backend/media/avatars/*
+!backend/media/avatars/.gitkeep

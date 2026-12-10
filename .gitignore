@@ -1,5 +1,35 @@
-node_modules/
-dist/
+# Python & Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.sqlite3
+db.sqlite3
+.venv/
+venv/
+ENV/
+
+# Environment
 .env
 .env.*
 !.env.example
+
+# Media files (keep directory structure via .gitkeep)
+backend/media/properties/photos/*
+!backend/media/properties/photos/.gitkeep
+backend/media/properties/3d_renders/*
+!backend/media/properties/3d_renders/.gitkeep
+backend/media/avatars/*
+!backend/media/avatars/.gitkeep
+backend/staticfiles/
+
+# Node.js / Frontend
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+*.tsbuildinfo
+
+# IDE & Logs
+.idea/
+.vscode/
+*.log
