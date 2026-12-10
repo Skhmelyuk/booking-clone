@@ -1,0 +1,58 @@
+###############################################################################
+# Booking.com 3D Platform - REST Client API Tests (Фаза 5)
+# Геопошук, 360° панорами, чат Гість <-> Власник та сповіщення
+###############################################################################
+
+@baseUrl = http://localhost:8000/api
+@contentType = application/json
+
+### 1. Вхід користувача
+# @name loginUser
+POST {{baseUrl}}/auth/token/
+Content-Type: {{contentType}}
+
+{
+  "email": "user@booking3d.com",
+  "password": "user12345"
+}
+
+@userToken = {{loginUser.response.body.access}}
+
+
+### 2. Геопошук житла в межах карти (Львів bounding box)
+# @name geoSearch
+GET {{baseUrl}}/properties/?lat_min=49.75&lat_max=49.92&lng_min=23.90&lng_max=24.15
+Accept: {{contentType}}
+
+@propId = {{geoSearch.response.body.results[0].id}}
+
+
+### 3. Ініціація діалогу з власником помешкання
+# @name createConversation
+POST {{baseUrl}}/conversations/
+Authorization: Bearer {{userToken}}
+Content-Type: {{contentType}}
+
+{
+  "property_id": "{{propId}}",
+  "initial_message": "Доброго дня! Чи можливий ранній заїзд о 12:00?"
+}
+
+@convId = {{createConversation.response.body.id}}
+
+
+### 4. Отримання списку діалогів та повідомлень
+GET {{baseUrl}}/conversations/
+Authorization: Bearer {{userToken}}
+Accept: {{contentType}}
+
+###
+GET {{baseUrl}}/conversations/{{convId}}/messages/
+Authorization: Bearer {{userToken}}
+Accept: {{contentType}}
+
+
+### 5. Отримання сповіщень користувача
+GET {{baseUrl}}/notifications/
+Authorization: Bearer {{userToken}}
+Accept: {{contentType}}

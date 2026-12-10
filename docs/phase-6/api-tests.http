@@ -1,0 +1,60 @@
+###############################################################################
+# Booking.com 3D Platform - REST Client API Tests (Фаза 6)
+# Production Health, Caching, Rate Limiting та Payment Sandbox Intents
+###############################################################################
+
+@baseUrl = http://localhost/api
+@contentType = application/json
+
+### 1. Перевірка production-маршруту через Nginx
+GET {{baseUrl}}/health/
+Accept: {{contentType}}
+
+
+### 2. Логін користувача
+# @name loginUser
+POST {{baseUrl}}/auth/token/
+Content-Type: {{contentType}}
+
+{
+  "email": "user@booking3d.com",
+  "password": "user12345"
+}
+
+@userToken = {{loginUser.response.body.access}}
+
+
+### 3. Отримання каталогу (перевірка кешування Redis та заголовків)
+# @name getCatalog
+GET {{baseUrl}}/properties/?has_3d=true
+Accept: {{contentType}}
+
+@propId = {{getCatalog.response.body.results[0].id}}
+
+
+### 4. Створення Payment Intent (Stripe / LiqPay Sandbox)
+POST {{baseUrl}}/payments/create-intent/
+Authorization: Bearer {{userToken}}
+Content-Type: {{contentType}}
+
+{
+  "property_id": "{{propId}}",
+  "check_in": "2027-02-10",
+  "check_out": "2027-02-14",
+  "guests_count": 2
+}
+
+
+### 5. Імітація Webhook (підпис перевіряється на бекенді)
+POST {{baseUrl}}/payments/webhook/
+Content-Type: {{contentType}}
+Stripe-Signature: t=1700000000,v1=test_signature
+
+{
+  "type": "payment_intent.succeeded",
+  "data": {
+    "object": {
+      "id": "pi_sandbox_test_12345"
+    }
+  }
+}

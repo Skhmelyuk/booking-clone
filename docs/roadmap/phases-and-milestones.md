@@ -18,8 +18,12 @@ gantt
     UI Kit, Пошук, Бронювання, Світло й рендери 3ds Max :2026-10-22, 7d
     section Фаза 3: Кабінети
     3D-галерея в вебі, Кабінет власника, Календар :2026-10-29, 7d
-    section Фаза 4: Фінал
-    Адмінка, Відгуки, Проморолик 30-60с, QA, Захист :2026-11-05, 5d
+    section Фаза 4: Фінал MVP
+    Верифіковані відгуки, Модерація, QA, Проморолик :2026-11-05, 5d
+    section Фаза 5: Мапа, 360° та Чат
+    Геопошук Leaflet, 360° панорами, Чат, Celery :2026-12-14, 10d
+    section Фаза 6: Production
+    Nginx/Gunicorn, Redis, Stripe/LiqPay, i18n, CI/CD :2026-12-24, 10d
 ```
 
 ---
@@ -80,12 +84,34 @@ gantt
 
 ---
 
-### 🏆 Фаза 4: Відгуки, Адмінка, Промо-відео та Захист (Тиждень 4)
+### 🏆 Фаза 4: Верифіковані відгуки, Модерація, Промо-відео та Захист (Тиждень 4)
 * **Дизайнери**:
   - Дизайнер №3: **Проморолик 30–60 секунд** (сценарій: пошук житла ➔ 3D-огляд інтер'єру ➔ вибір дат ➔ успішне бронювання ➔ фінальний логотип зі слоганом).
-  - Дизайнери №1 та №2: Фінальний Design Review верстки (Pixel-Perfect, контраст, відступи).
+  - Дизайнери №1 та №2: Фінальний Design Review верстки (Pixel-Perfect, контраст, відступи) і передача фінальних 3ds Max WebP-рендерів.
 * **Розробники**:
-  - **Розробник №1 (Backend & DevOps)**: Модуль відгуків та перерахунку рейтингу, адмінка для модерації.
-  - **Розробник №2 (Frontend)**: Інтеграція форми відгуків, Empty States, фінальна оптимізація швидкодії.
+  - **Розробник №1 (Backend & DevOps)**: [dev-1-backend-devops.md](../phase-4/dev-1-backend-devops.md) — модерація помешкань (`moderation_status`), команда `complete_past_bookings`, верифіковані відгуки з `owner_reply`, валідатор WebP 3ds Max, розширена аналітика адміна.
+  - **Розробник №2 (Frontend)**: [dev-2-frontend.md](../phase-4/dev-2-frontend.md) — гістограма відгуків та відповіді власника, індикація статусу модерації, `ErrorBoundary`, `EmptyState`, `React.lazy`, оптимізація Core Web Vitals.
+  - **Загальний координаційний план Фази 4**: [docs/phase-4/README.md](../phase-4/README.md).
 * **Критерій готовності (DoD)**:
-  - Наскрізний сценарій проходить без жодної помилки; промо-відео змонтовано; презентація готова до захисту.
+  - Наскрізний сценарій проходить без жодної помилки; реальні 3D-рендери завантажено; промо-відео та презентація готові до захисту.
+
+---
+
+### 🗺 Фаза 5 (Post-MVP): Інтерактивна карта, 360° 3D-тур, Чат та Сповіщення
+* **Дизайнер №1 (3D)**: Підготовка equirectangular `Spherical 360°` WebP-панорам (2:1).
+* **Розробники**:
+  - **Розробник №1 (Backend & DevOps)**: [dev-1-backend-devops.md](../phase-5/dev-1-backend-devops.md) — геопошук за bounding-box координатами карти, підтримка `is_360_panorama` і `hotspots` у `Property3DImage`, чат-моделі (`Conversation`, `Message`), Celery + Redis для асинхронних сповіщень.
+  - **Розробник №2 (Frontend)**: [dev-2-frontend.md](../phase-5/dev-2-frontend.md) — карта Leaflet з ціновими пінами на `/search`, 360° плеєр (Pannellum / Three.js) із переходами між кімнатами, сторінка `/messages`, дзвіночок сповіщень.
+  - **Загальний координаційний план Фази 5**: [docs/phase-5/README.md](../phase-5/README.md).
+* **Критерій готовності (DoD)**:
+  - Пошук працює по видимій області карти; 360° панорами з хотспотами відкриваються на сторінці житла; гість і власник можуть листуватися в чаті.
+
+---
+
+### 🚀 Фаза 6 (Release): Production Deploy, CI/CD, Redis Cache та Платіжний Sandbox
+* **Розробники**:
+  - **Розробник №1 (Backend & DevOps)**: [dev-1-backend-devops.md](../phase-6/dev-1-backend-devops.md) — `docker-compose.prod.yml` (Nginx + Gunicorn + PostgreSQL 16 + Redis + MinIO/S3), Redis-кешування та Rate Limiting, інтеграція Stripe/LiqPay Sandbox із перевіркою webhook-підпису, GitHub Actions CI та Sentry.
+  - **Розробник №2 (Frontend)**: [dev-2-frontend.md](../phase-6/dev-2-frontend.md) — Sandbox-форма оплати, мультимовність `uk/en` (`react-i18next`), мультивалютність (`UAH/EUR/USD`), Playwright E2E автотести, динамічні SEO/OpenGraph-теги.
+  - **Загальний координаційний план Фази 6**: [docs/phase-6/README.md](../phase-6/README.md).
+* **Критерій готовності (DoD)**:
+  - Production-стек піднімається через Nginx; Sandbox-оплата підтверджується через webhook; CI/CD проганяє backend-тести, Vite build та Playwright E2E.

@@ -41,6 +41,15 @@
 | **Фаза 3: Розробник №1** | [dev-1-backend-devops.md](docs/phase-3/dev-1-backend-devops.md) | — | Деталі житла з 3D, кабінет гостя, скасування броні, календар, обране, кабінет власника |
 | **Фаза 3: Розробник №2** | [dev-2-frontend.md](docs/phase-3/dev-2-frontend.md) | — | Інтерактивна 3D-галерея (3ds Max), особистий кабінет /cabinet, /owner, адаптивність |
 | **Фаза 3: Загальний план** | [README.md](docs/phase-3/README.md) | — | Координація Фази 3, 3D-пайплайн, Sprint 3 Smoke Test |
+| **Фаза 4: Розробник №1** | [dev-1-backend-devops.md](docs/phase-4/dev-1-backend-devops.md) | — | Модерація, `complete_past_bookings`, верифіковані відгуки, WebP-валідатор |
+| **Фаза 4: Розробник №2** | [dev-2-frontend.md](docs/phase-4/dev-2-frontend.md) | — | Гістограма відгуків, `ErrorBoundary`, `React.lazy`, Design QA |
+| **Фаза 4: Загальний план** | [README.md](docs/phase-4/README.md) | — | Координація Фази 4, реальні 3D-асети, Sprint 4 Smoke Test |
+| **Фаза 5: Розробник №1** | [dev-1-backend-devops.md](docs/phase-5/dev-1-backend-devops.md) | — | Геопошук, 360° хотспоти, Чат (`apps/messaging`), Celery + Redis сповіщення |
+| **Фаза 5: Розробник №2** | [dev-2-frontend.md](docs/phase-5/dev-2-frontend.md) | — | Карта Leaflet на `/search`, 360° панорамний плеєр, чат `/messages` |
+| **Фаза 5: Загальний план** | [README.md](docs/phase-5/README.md) | — | Координація Фази 5 (Post-MVP), мапа, 360° тур, Sprint 5 Smoke Test |
+| **Фаза 6: Розробник №1** | [dev-1-backend-devops.md](docs/phase-6/dev-1-backend-devops.md) | — | Production Nginx + Gunicorn + S3, Redis Cache, Stripe/LiqPay Sandbox, CI/CD |
+| **Фаза 6: Розробник №2** | [dev-2-frontend.md](docs/phase-6/dev-2-frontend.md) | — | Sandbox Checkout, i18n (`uk/en`), мультивалютність, Playwright E2E |
+| **Фаза 6: Загальний план** | [README.md](docs/phase-6/README.md) | — | Координація Фази 6, Production-архітектура, Release Smoke Test |
 
 ---
 
