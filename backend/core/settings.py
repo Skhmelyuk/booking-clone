@@ -153,7 +153,11 @@ PAYMENT_PROVIDER = os.getenv("PAYMENT_PROVIDER", "mock")
 STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "")
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-CSRF_TRUSTED_ORIGINS = os.getenv("CSRF_TRUSTED_ORIGINS", "").split()
+# Vite proxies the admin to Django on a different port during development.
+CSRF_TRUSTED_ORIGINS = os.getenv(
+    "CSRF_TRUSTED_ORIGINS",
+    "http://127.0.0.1:5173 http://localhost:5173" if DEBUG else "",
+).split()
 if not DEBUG and SECRET_KEY.startswith("django-insecure"):
     raise RuntimeError("Set SECRET_KEY for non-debug deployments")
 REST_FRAMEWORK.update(
