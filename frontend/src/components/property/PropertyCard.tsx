@@ -1,67 +1,72 @@
 import { Link } from 'react-router-dom';
-import { MapPin, Users } from 'lucide-react';
+import { Box, MapPin, Star } from 'lucide-react';
+import { useLocale } from '../../locale';
 import type { PropertyItemDTO } from '../../services/propertiesApi';
-import { Badge3D } from '../ui/Badge3D';
-import { RatingBadge } from '../ui/RatingBadge';
-
-interface PropertyCardProps {
+export default function PropertyCard({
+  property: p,
+  query = '',
+  hover,
+}: {
   property: PropertyItemDTO;
-}
-
-const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=800&q=80';
-
-function PropertyCard({ property }: PropertyCardProps) {
+  query?: string;
+  hover?: (id: string) => void;
+}) {
+  const { t, money } = useLocale();
   return (
     <Link
-      to={`/properties/${property.id}`}
-      className="group flex flex-col overflow-hidden rounded-xl border border-booking-border bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+      to={'/properties/' + p.id + query}
+      onMouseEnter={() => hover?.(p.id)}
+      onMouseLeave={() => hover?.('')}
+      className="bg-white overflow-hidden rounded-2xl shadow-sm border border-slate-200 hover:shadow-lg transition block"
     >
-      <div className="relative h-52 w-full overflow-hidden bg-gray-200">
-        <img
-          src={property.cover_image || FALLBACK_IMAGE}
-          alt={property.title}
-          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-        />
-        {property.has_3d && (
-          <div className="absolute left-3 top-3">
-            <Badge3D size="sm" />
+      <div className="relative bg-slate-200">
+        {p.cover_image ? (
+          <img
+            loading="lazy"
+            decoding="async"
+            className="aspect-[16/9] w-full object-cover"
+            src={p.cover_image}
+            alt={p.title}
+          />
+        ) : (
+          <div className="aspect-[16/9] grid place-content-center">
+            <Box size={56} />
           </div>
         )}
+        {p.has_3d && (
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-slate-900/85 px-3 py-1 font-semibold text-xs text-white">
+            <Box size={14} />
+            {t('3D tour')}
+          </span>
+        )}
       </div>
-
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <div>
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="line-clamp-2 text-base font-bold text-gray-900 group-hover:text-booking-blue">
-              {property.title}
-            </h3>
-            <RatingBadge rating={property.rating_avg} reviewsCount={property.reviews_count} />
-          </div>
-
-          <p className="mt-1.5 flex items-center gap-1 text-xs text-gray-500">
-            <MapPin className="h-3.5 w-3.5 text-gray-400" />
-            <span>
-              {property.location.city}, {property.address}
-            </span>
-          </p>
+      <div className="p-4 space-y-2">
+        <div className="flex justify-between gap-2">
+          <h3 className="font-bold leading-snug">{p.title}</h3>
+          <strong className="flex gap-1 text-sm items-start">
+            <Star size={16} fill="#febb02" stroke="none" />
+            {Number(p.rating_avg) || '—'}
+          </strong>
         </div>
-
-        <div className="mt-4 flex items-end justify-between border-t border-gray-100 pt-3">
-          <div className="flex items-center gap-1 text-xs text-gray-500">
-            <Users className="h-3.5 w-3.5" />
-            <span>до {property.max_guests} гостей</span>
-          </div>
-          <div className="text-right">
-            <span className="block text-[11px] text-gray-400">за 1 ніч</span>
-            <span className="text-lg font-extrabold text-booking-blue">
-              {Number(property.price_per_night).toLocaleString()} грн
-            </span>
-          </div>
+        <p className="sub flex gap-1">
+          <MapPin size={15} />
+          {t(p.location.city)}, {t(p.location.country)}
+        </p>
+        <p className="sub truncate">
+          {p.amenities
+            .slice(0, 3)
+            .map((a) => t(a.name))
+            .join(' · ')}
+        </p>
+        <div className="line justify-between border-t pt-3">
+          <span className="sub">
+            {t('Guests')} · {p.max_guests}
+          </span>
+          <span>
+            <b>{money(p.price_per_night)}</b> / {t('night')}
+          </span>
         </div>
       </div>
     </Link>
   );
 }
-
-export default PropertyCard;

@@ -16,25 +16,31 @@ class AvailabilityCheckSerializer(serializers.Serializer):
     guests_count = serializers.IntegerField(default=1, min_value=1)
 
     def validate(self, attrs):
-        check_in = attrs.get('check_in')
-        check_out = attrs.get('check_out')
+        check_in = attrs.get("check_in")
+        check_out = attrs.get("check_out")
 
         if check_in < date.today():
-            raise serializers.ValidationError({'check_in': 'Дата заїзду не може бути у минулому.'})
+            raise serializers.ValidationError({"check_in": "Дата заїзду не може бути у минулому."})
         if check_out <= check_in:
-            raise serializers.ValidationError({'check_out': 'Дата виїзду повинна бути пізнішою за дату заїзду.'})
-
-        try:
-            prop = Property.objects.get(id=attrs.get('property_id'), is_active=True)
-        except Property.DoesNotExist:
-            raise serializers.ValidationError({'property_id': 'Помешкання не знайдено або воно деактивоване.'})
-
-        if attrs.get('guests_count') > prop.max_guests:
             raise serializers.ValidationError(
-                {'guests_count': f'Максимальна кількість гостей для цього житла: {prop.max_guests}.'}
+                {"check_out": "Дата виїзду повинна бути пізнішою за дату заїзду."}
             )
 
-        attrs['property_obj'] = prop
+        try:
+            prop = Property.objects.get(
+                id=attrs.get("property_id"), is_active=True, moderation_status="APPROVED"
+            )
+        except Property.DoesNotExist:
+            raise serializers.ValidationError(
+                {"property_id": "Помешкання не знайдено або воно деактивоване."}
+            )
+
+        if attrs.get("guests_count") > prop.max_guests:
+            raise serializers.ValidationError(
+                {"guests_count": f"Максимальна кількість гостей для цього житла: {prop.max_guests}."}
+            )
+
+        attrs["property_obj"] = prop
         return attrs
 
 
@@ -45,103 +51,83 @@ class MockPaymentCardSerializer(serializers.Serializer):
     card_holder = serializers.CharField(max_length=120)
 
     def validate_card_number(self, value):
-        digits_only = value.replace(' ', '').replace('-', '')
+        digits_only = value.replace(" ", "").replace("-", "")
         if not digits_only.isdigit() or len(digits_only) != 16:
-            raise serializers.ValidationError('Номер картки повинен містити рівно 16 цифр.')
-        if digits_only.endswith('0000'):
-            raise serializers.ValidationError('Платіж відхилено банком (тестова картка 0000).')
+            raise serializers.ValidationError("Номер картки повинен містити рівно 16 цифр.")
+        if digits_only.endswith("0000"):
+            raise serializers.ValidationError("Платіж відхилено банком (тестова картка 0000).")
         return digits_only
 
     def validate_exp_date(self, value):
-        if not re.match(r'^(0[1-9]|1[0-2])/\d{2}$', value):
-            raise serializers.ValidationError('Термін дії картки повинен бути у форматі MM/YY.')
-        month, year_short = map(int, value.split('/'))
+        if not re.match(r"^(0[1-9]|1[0-2])/\d{2}$", value):
+            raise serializers.ValidationError("Термін дії картки повинен бути у форматі MM/YY.")
+        month, year_short = map(int, value.split("/"))
         today = date.today()
         exp_year = 2000 + year_short
         if exp_year < today.year or (exp_year == today.year and month < today.month):
-            raise serializers.ValidationError('Термін дії картки минув.')
+            raise serializers.ValidationError("Термін дії картки минув.")
         return value
 
     def validate_cvv(self, value):
         if not value.isdigit() or len(value) not in (3, 4):
-            raise serializers.ValidationError('CVV код повинен містити 3 або 4 цифри.')
+            raise serializers.ValidationError("CVV код повинен містити 3 або 4 цифри.")
         return value
 
 
-class BookingCreateSerializer(serializers.ModelSerializer):
-    property_id = serializers.UUIDField(write_only=True)
+class IntentSerializer(AvailabilityCheckSerializer):
+    guest_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    guest_email = serializers.EmailField(required=False, allow_blank=True)
+    guest_phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    special_requests = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+    expected_total = serializers.DecimalField(max_digits=10, decimal_places=2, required=False)
+
+
+class BookingCreateSerializer(IntentSerializer):
     payment_card = MockPaymentCardSerializer(write_only=True)
 
+
+class Receipt(serializers.ModelSerializer):
     class Meta:
         model = Booking
         fields = [
-            'id',
-            'property_id',
-            'check_in',
-            'check_out',
-            'guests_count',
-            'nights_count',
-            'total_price',
-            'status',
-            'payment_status',
-            'guest_name',
-            'guest_email',
-            'guest_phone',
-            'special_requests',
-            'payment_card',
-            'created_at',
+            "id",
+            "check_in",
+            "check_out",
+            "guests_count",
+            "nights_count",
+            "total_price",
+            "status",
+            "payment_status",
+            "created_at",
         ]
-        read_only_fields = ['id', 'nights_count', 'total_price', 'status', 'payment_status', 'created_at']
-
-    def validate(self, attrs):
-        check_in = attrs.get('check_in')
-        check_out = attrs.get('check_out')
-
-        if check_in < date.today():
-            raise serializers.ValidationError({'check_in': 'Дата заїзду не може бути у минулому.'})
-        if check_out <= check_in:
-            raise serializers.ValidationError({'check_out': 'Дата виїзду повинна бути пізнішою за дату заїзду.'})
-
-        try:
-            prop = Property.objects.get(id=attrs.get('property_id'), is_active=True)
-        except Property.DoesNotExist:
-            raise serializers.ValidationError({'property_id': 'Помешкання не знайдено.'})
-
-        if attrs.get('guests_count') > prop.max_guests:
-            raise serializers.ValidationError(
-                {'guests_count': f'Перевищено ліміт гостей ({prop.max_guests}).'}
-            )
-
-        attrs['property_obj'] = prop
-        return attrs
 
 
 class MyBookingSerializer(serializers.ModelSerializer):
     property = PropertyListSerializer(read_only=True)
     user = UserProfileSerializer(read_only=True)
-    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
     can_cancel = serializers.SerializerMethodField()
 
     class Meta:
         model = Booking
         fields = [
-            'id',
-            'property',
-            'user',
-            'check_in',
-            'check_out',
-            'guests_count',
-            'nights_count',
-            'total_price',
-            'status',
-            'status_display',
-            'payment_status',
-            'guest_name',
-            'guest_email',
-            'guest_phone',
-            'special_requests',
-            'can_cancel',
-            'created_at',
+            "id",
+            "property",
+            "user",
+            "check_in",
+            "check_out",
+            "guests_count",
+            "nights_count",
+            "total_price",
+            "status",
+            "status_display",
+            "payment_status",
+            "guest_name",
+            "guest_email",
+            "guest_phone",
+            "special_requests",
+            "can_cancel",
+            "created_at",
         ]
 
     def get_can_cancel(self, obj) -> bool:

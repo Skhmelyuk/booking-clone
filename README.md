@@ -1,6 +1,12 @@
 # Навчальний клон сервісу бронювання житла Booking.com 3D
 
-Цей репозиторій містить вичерпну архітектурну та технічну документацію, декомпозицію завдань, протоколи взаємодії та план розробки функціонального навчального MVP-сервісу пошуку та бронювання житла з **інтер'єрними 3D-візуалізаціями (Autodesk 3ds Max)** згідно з вимогами [ТЗ](file:///home/skmelyuk/Documents/projects/Booking/ТЗ_Клон%20Booking%203D.docx.pdf).
+Локальна реалізація фаз 0–6 для перевірки клієнта React і API Django. Потрібні Docker Compose v2 та OpenSSL.
+
+```sh
+./scripts/release-local.sh up -d --build --wait
+```
+
+Відкрийте [Booking 3D](http://127.0.0.1:8188/). [Облікові записи, сценарії демонстрації та тести](docs/local-qa.md) описують саме цю збірку. Документи за фазами нижче містять початковий план команди.
 
 ---
 
@@ -21,10 +27,10 @@
 
 | Розділ | Посилання на Markdown | Презентаційний PDF | Опис |
 | :--- | :--- | :--- | :--- |
-| **Архітектура системи** | [system-overview.md](docs/architecture/system-overview.md) | [system-overview.pdf](docs/architecture/system-overview.pdf) | Модульна структура, Django 5 + DRF, пайплайн передачі 3D |
-| **База даних (PostgreSQL)** | [database-schema.md](docs/architecture/database-schema.md) | [database-schema.pdf](docs/architecture/database-schema.pdf) | Схема 11 моделей Django ORM, ER-діаграма, захист від overbooking |
-| **Життєвий цикл бронювання** | [booking-lifecycle.md](docs/architecture/booking-lifecycle.md) | [booking-lifecycle.pdf](docs/architecture/booking-lifecycle.pdf) | State Machine бронювань, математика цін, Mock Payment |
-| **Дорожня карта (Roadmap)** | [phases-and-milestones.md](docs/roadmap/phases-and-milestones.md) | [phases-and-milestones.pdf](docs/roadmap/phases-and-milestones.pdf) | 5 фаз розробки (Фази 0–4), щотижневі спринти та критерії DoD |
+| **Архітектура системи** | — | [system-overview.pdf](docs/architecture/system-overview.pdf) | Модульна структура, Django 5 + DRF, пайплайн передачі 3D |
+| **База даних (PostgreSQL)** | — | [database-schema.pdf](docs/architecture/database-schema.pdf) | Схема 11 моделей Django ORM, ER-діаграма, захист від overbooking |
+| **Життєвий цикл бронювання** | — | [booking-lifecycle.pdf](docs/architecture/booking-lifecycle.pdf) | State Machine бронювань, математика цін, Mock Payment |
+| **Дорожня карта (Roadmap)** | [phases-and-milestones.md](docs/roadmap/phases-and-milestones.md) | [phases-and-milestones.pdf](docs/roadmap/phases-and-milestones.pdf) | Етапи розробки, щотижневі спринти та критерії DoD |
 | **Розробник №1** | [dev1-backend-devops.md](docs/team/dev1-backend-devops.md) | — | Роль Backend & DevOps Lead: Docker, PostgreSQL 16, Django 5, DRF, JWT |
 | **Розробник №2** | [dev2-frontend-client.md](docs/team/dev2-frontend-client.md) | — | Роль Frontend Lead: React 18, 3D-галерея, календар, кабінети |
 | **Співпраця з дизайнерами**| [designers-collaboration.md](docs/team/designers-collaboration.md) | [designers-collaboration.pdf](docs/team/designers-collaboration.pdf) | Протокол "Cold Start", передача 3D WebP асетів, Design QA |
@@ -55,9 +61,9 @@
 
 ## 🛠 Технологічний стек проєкту
 
-- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Axios / TanStack Query.
+- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Axios, Leaflet, Pannellum, i18next.
 - **Backend**: Python 3.11+, Django 5+, Django REST Framework (DRF), SimpleJWT, Swagger (drf-spectacular), Django Admin (`/admin/`).
-- **База даних**: PostgreSQL 16 (11 моделей), Django ORM, міграції.
-- **3D-візуалізація**: Autodesk 3ds Max + Corona Renderer / V-Ray (WebP/JPG оптимізація).
+- **База даних**: PostgreSQL 16, Django ORM, міграції.
+- **3D-візуалізація**: галерея WebP, панорами 360°, демосцени Three.js.
 - **Авторизація**: SimpleJWT (Access/Refresh tokens) + безпечне хешування паролів + Google OAuth.
-- **Інфраструктура**: Docker, Docker Compose, Git + GitHub.
+- **Інфраструктура**: Docker Compose, Nginx, Gunicorn, Redis, Celery, RustFS (S3).

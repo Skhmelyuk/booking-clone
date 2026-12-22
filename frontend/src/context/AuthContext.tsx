@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { AuthResponse, RegisterPayload, User } from '../types/auth';
 import { authService } from '../services/api';
 
@@ -9,6 +9,7 @@ interface AuthContextType {
   register: (data: RegisterPayload) => Promise<void>;
   googleLogin: (idToken: string) => Promise<void>;
   logout: () => void;
+  updateUser: (u: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -16,7 +17,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('user_data');
-    if (saved) {
+    if (saved && localStorage.getItem('access_token')) {
       try {
         return JSON.parse(saved);
       } catch {
@@ -55,6 +56,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
+  useEffect(() => {
+    window.addEventListener('session-ended', logout);
+    return () => window.removeEventListener('session-ended', logout);
+  }, []);
+  const updateUser = (u: User) => {
+    localStorage.setItem('user_data', JSON.stringify(u));
+    setUser(u);
+  };
   return (
     <AuthContext.Provider
       value={{
@@ -64,6 +73,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         register,
         googleLogin,
         logout,
+        updateUser,
       }}
     >
       {children}

@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Box, Building2, CalendarCheck, Lock, Plus, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLocale, useMeta } from '../locale';
 import { cabinetApi, type BookingRecordDTO } from '../services/cabinetApi';
 import {
   propertiesApi,
@@ -9,463 +9,434 @@ import {
   type LocationDTO,
   type PropertyDetailDTO,
 } from '../services/propertiesApi';
-
-function OwnerCabinet() {
-  const { user, isAuthenticated } = useAuth();
-  const isOwner = isAuthenticated && (user?.role === 'OWNER' || user?.role === 'ADMIN');
-
-  const [properties, setProperties] = useState<PropertyDetailDTO[]>([]);
-  const [bookings, setBookings] = useState<BookingRecordDTO[]>([]);
-  const [locations, setLocations] = useState<LocationDTO[]>([]);
-  const [amenities, setAmenities] = useState<AmenityDTO[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  // Форма створення помешкання
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [propertyType, setPropertyType] = useState('APARTMENT');
-  const [locationId, setLocationId] = useState('');
-  const [address, setAddress] = useState('');
-  const [pricePerNight, setPricePerNight] = useState(2000);
-  const [cleaningFee, setCleaningFee] = useState(350);
-  const [maxGuests, setMaxGuests] = useState(2);
-  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
-
-  // Форма завантаження 3D-рендеру
-  const [uploadTargetId, setUploadTargetId] = useState<string | null>(null);
-  const [renderFile, setRenderFile] = useState<File | null>(null);
-  const [roomType, setRoomType] = useState('LIVING_ROOM');
-  const [cameraAngle, setCameraAngle] = useState('Панорама');
-  const [renderEngine, setRenderEngine] = useState('Corona');
-
-  const loadOwnerData = useCallback(async () => {
-    if (!isOwner) return;
-    setLoading(true);
-    try {
-      const [propsData, bookingsData, locsData, amsData] = await Promise.all([
-        cabinetApi.getOwnerProperties(),
-        cabinetApi.getOwnerBookings(),
-        propertiesApi.getLocations(),
-        propertiesApi.getAmenities(),
-      ]);
-      setProperties(propsData);
-      setBookings(bookingsData);
-      setLocations(locsData);
-      setAmenities(amsData);
-      if (locsData.length > 0 && !locationId) {
-        setLocationId(locsData[0].id);
-      }
-    } catch (err) {
-      console.error('Помилка кабінету власника:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [isOwner, locationId]);
-
+import api, { errorText } from '../services/api';
+import EmptyState from '../components/common/EmptyState';
+import { day } from '../components/home/SearchBar';
+type Home = PropertyDetailDTO;
+function Upload({ home, reload }: { home: Home; reload: () => void }) {
+  const { t } = useLocale();
+  const [mode, setMode] = useState('photo'),
+    [file, pick] = useState<File>(),
+    [error, say] = useState(''),
+    [preview, show] = useState(''),
+    [pending, busy] = useState(false);
   useEffect(() => {
-    loadOwnerData();
-  }, [loadOwnerData]);
-
-  const handleCreateProperty = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await cabinetApi.createOwnerProperty({
-        location_id: locationId,
-        title,
-        description,
-        property_type: propertyType,
-        address,
-        price_per_night: pricePerNight,
-        cleaning_fee: cleaningFee,
-        max_guests: maxGuests,
-        bedrooms_count: 1,
-        bathrooms_count: 1,
-        amenity_ids: selectedAmenities,
-      });
-      setShowCreateForm(false);
-      setTitle('');
-      setDescription('');
-      setAddress('');
-      setSelectedAmenities([]);
-      await loadOwnerData();
-    } catch (err) {
-      console.error('Помилка створення обʼєкта:', err);
-      alert('Не вдалося створити помешкання.');
+    if (!file) {
+      show('');
+      return;
     }
-  };
-
-  const handleDeleteProperty = async (propId: string) => {
-    if (!window.confirm('Видалити цей обʼєкт?')) return;
-    try {
-      await cabinetApi.deleteOwnerProperty(propId);
-      await loadOwnerData();
-    } catch {
-      alert('Неможливо видалити обʼєкт із наявними бронюваннями.');
-    }
-  };
-
-  const handleUpload3D = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!uploadTargetId || !renderFile) return;
-    const formData = new FormData();
-    formData.append('image', renderFile);
-    formData.append('room_type', roomType);
-    formData.append('camera_angle', cameraAngle);
-    formData.append('render_engine', renderEngine);
-    formData.append('display_order', '0');
-
-    try {
-      await propertiesApi.upload3DRender(uploadTargetId, formData);
-      setUploadTargetId(null);
-      setRenderFile(null);
-      await loadOwnerData();
-    } catch {
-      alert('Помилка завантаження 3D-рендеру.');
-    }
-  };
-
-  if (!isOwner) {
-    return (
-      <div className="mx-auto my-14 max-w-lg rounded-2xl border border-booking-border bg-white p-8 text-center shadow-sm">
-        <Lock className="mx-auto mb-3 h-10 w-10 text-booking-blue" />
-        <h1 className="text-xl font-bold text-gray-900">Кабінет власника житла</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Доступ відкрито лише для облікових записів з роллю <strong>OWNER</strong> або{' '}
-          <strong>ADMIN</strong>. Увійдіть як власник (наприклад, <code>owner@booking3d.com</code>).
-        </p>
-      </div>
-    );
-  }
-
+    const url = URL.createObjectURL(file);
+    show(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-gray-900 sm:text-3xl">Панель власника житла</h1>
-          <p className="text-sm text-gray-500">
-            Управління помешканнями, завантаження 3D-рендерів 3ds Max та перегляд бронювань гостей
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowCreateForm((prev) => !prev)}
-          className="inline-flex items-center gap-2 rounded-lg bg-booking-blue px-4 py-2.5 text-sm font-semibold text-white hover:bg-booking-blue-dark"
-        >
-          <Plus className="h-4 w-4" />
-          Додати помешкання
-        </button>
-      </div>
-
-      {/* Метрики */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="flex items-center gap-3 rounded-xl border border-booking-border bg-white p-5 shadow-sm">
-          <Building2 className="h-8 w-8 text-booking-blue" />
-          <div>
-            <div className="text-xs text-gray-500">Моїх об&apos;єктів</div>
-            <div className="text-2xl font-extrabold text-gray-900">{properties.length}</div>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 rounded-xl border border-booking-border bg-white p-5 shadow-sm">
-          <Box className="h-8 w-8 text-booking-badge3d" />
-          <div>
-            <div className="text-xs text-gray-500">Із 3D-турами</div>
-            <div className="text-2xl font-extrabold text-gray-900">
-              {properties.filter((p) => p.has_3d).length}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 rounded-xl border border-booking-border bg-white p-5 shadow-sm">
-          <CalendarCheck className="h-8 w-8 text-booking-yellow-hover" />
-          <div>
-            <div className="text-xs text-gray-500">Заявок гостей</div>
-            <div className="text-2xl font-extrabold text-gray-900">{bookings.length}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Форма додавання житла */}
-      {showCreateForm && (
-        <form
-          onSubmit={handleCreateProperty}
-          className="space-y-4 rounded-xl border border-booking-border bg-white p-6 shadow-sm"
-        >
-          <h2 className="text-lg font-bold text-gray-900">Нове помешкання</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <input
-              type="text"
-              required
-              placeholder="Назва помешкання"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="rounded-lg border border-gray-300 p-2.5 text-sm"
-            />
-            <select
-              value={locationId}
-              onChange={(e) => setLocationId(e.target.value)}
-              className="rounded-lg border border-gray-300 bg-white p-2.5 text-sm"
-            >
-              {locations.map((loc) => (
-                <option key={loc.id} value={loc.id}>
-                  {loc.city}, {loc.country}
+    <form
+      className="panel fields"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!file) return;
+        const form = e.currentTarget;
+        const body = new FormData(form);
+        busy(true);
+        say('');
+        try {
+          if (mode === 'photo')
+            await api.post('/properties/' + home.id + '/images/', body, {
+              headers: { 'Content-Type': 'multipart/form-data' },
+            });
+          else {
+            body.set('is_360_panorama', String(mode === '360'));
+            body.set('display_order', String(home.images_3d.length));
+            if (mode === '360' && body.get('target'))
+              body.set(
+                'hotspots',
+                JSON.stringify([
+                  {
+                    pitch: -5,
+                    yaw: 20,
+                    label: String(body.get('target')),
+                    target_room_type: body.get('target'),
+                  },
+                ]),
+              );
+            body.delete('target');
+            await propertiesApi.upload3DRender(home.id, body);
+          }
+          form.reset();
+          pick(undefined);
+          say('Saved');
+          reload();
+        } catch (e) {
+          say(errorText(e));
+        } finally {
+          busy(false);
+        }
+      }}
+    >
+      <h3 className="font-bold">{t('Photos and 3D')}</h3>
+      <select
+        aria-label={t('Format')}
+        value={mode}
+        onChange={(e) => {
+          setMode(e.target.value);
+          say('');
+        }}
+      >
+        <option value="photo">{t('Photo')}</option>
+        <option value="render">{t('3D render')}</option>
+        <option value="360">360° · 2:1</option>
+      </select>
+      <input
+        type="file"
+        name="image"
+        required
+        accept="image/webp,image/png,image/jpeg"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          say('');
+          if (f && f.size > 2097152) {
+            say('Maximum size is 2 MB.');
+            e.target.value = '';
+            pick(undefined);
+          } else pick(f);
+        }}
+      />
+      {preview && <img className="max-h-36 object-contain" src={preview} alt={t('Preview')} />}
+      {mode !== 'photo' && (
+        <>
+          <label>
+            {t('Room')}
+            <select name="room_type">
+              {['LIVING_ROOM', 'BEDROOM', 'KITCHEN', 'BATHROOM', 'TERRACE'].map((r) => (
+                <option key={r} value={r}>
+                  {t(r)}
                 </option>
               ))}
             </select>
-            <input
-              type="text"
-              required
-              placeholder="Адреса (вулиця, будинок)"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="rounded-lg border border-gray-300 p-2.5 text-sm"
-            />
-            <select
-              value={propertyType}
-              onChange={(e) => setPropertyType(e.target.value)}
-              className="rounded-lg border border-gray-300 bg-white p-2.5 text-sm"
-            >
-              <option value="APARTMENT">Апартаменти</option>
-              <option value="STUDIO">Студія</option>
-              <option value="HOTEL">Готельний номер</option>
-              <option value="VILLA">Вілла</option>
-            </select>
-            <input
-              type="number"
-              min={100}
-              required
-              placeholder="Ціна за ніч (грн)"
-              value={pricePerNight}
-              onChange={(e) => setPricePerNight(Number(e.target.value))}
-              className="rounded-lg border border-gray-300 p-2.5 text-sm"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                min={0}
-                placeholder="Прибирання"
-                value={cleaningFee}
-                onChange={(e) => setCleaningFee(Number(e.target.value))}
-                className="rounded-lg border border-gray-300 p-2.5 text-sm"
-              />
-              <input
-                type="number"
-                min={1}
-                max={20}
-                placeholder="Макс. гостей"
-                value={maxGuests}
-                onChange={(e) => setMaxGuests(Number(e.target.value))}
-                className="rounded-lg border border-gray-300 p-2.5 text-sm"
-              />
-            </div>
-          </div>
-
-          <textarea
-            rows={3}
-            required
-            placeholder="Детальний опис житла"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full rounded-lg border border-gray-300 p-2.5 text-sm"
-          />
-
-          <div className="flex flex-wrap gap-3">
-            {amenities.map((a) => (
-              <label key={a.id} className="flex items-center gap-1.5 text-xs text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={selectedAmenities.includes(a.id)}
-                  onChange={() =>
-                    setSelectedAmenities((prev) =>
-                      prev.includes(a.id) ? prev.filter((x) => x !== a.id) : [...prev, a.id]
-                    )
-                  }
-                />
-                <span>{a.name}</span>
-              </label>
-            ))}
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowCreateForm(false)}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
-            >
-              Скасувати
-            </button>
-            <button
-              type="submit"
-              className="rounded-lg bg-booking-blue px-5 py-2 text-sm font-semibold text-white"
-            >
-              Зберегти об&apos;єкт
-            </button>
-          </div>
-        </form>
+          </label>
+          <label>
+            {t('View')}
+            <input required name="camera_angle" defaultValue="01" />
+          </label>
+          <label>
+            {t('Renderer')}
+            <input name="render_engine" defaultValue="Corona" />
+          </label>
+          {mode === '360' && (
+            <label>
+              {t('Link to room')}
+              <select name="target">
+                <option value="">—</option>
+                {Array.from(new Set(home.images_3d.map((i) => i.room_type))).map((r) => (
+                  <option key={r} value={r}>
+                    {t(r)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </>
       )}
-
-      {/* Список об'єктів */}
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-gray-900">Мої помешкання</h2>
-        {loading ? (
-          <div className="h-32 animate-pulse rounded-xl bg-gray-200" />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {properties.map((prop) => (
-              <div
-                key={prop.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-booking-border bg-white p-5 shadow-sm"
+      {error && <p className="notice">{t(error)}</p>}
+      <button disabled={pending || !file} className="btn">
+        {t('Upload')}
+      </button>
+    </form>
+  );
+}
+export default function OwnerCabinet() {
+  const { user } = useAuth(),
+    { t, money } = useLocale();
+  useMeta(t('Host'));
+  const [homes, list] = useState<Home[]>([]),
+    [bookings, orders] = useState<BookingRecordDTO[]>([]),
+    [amenities, options] = useState<AmenityDTO[]>([]),
+    [locations, cities] = useState<LocationDTO[]>([]);
+  const [revision, refresh] = useState(0),
+    [error, say] = useState(''),
+    [selected, select] = useState(''),
+    [pending, busy] = useState(false);
+  const reload = () => refresh((x) => x + 1);
+  const active = homes.find((p) => p.id === selected);
+  const allowed = user && (user.role === 'OWNER' || user.role === 'ADMIN');
+  useEffect(() => {
+    if (!allowed) return;
+    let live = true;
+    Promise.all([
+      cabinetApi.getOwnerProperties(),
+      cabinetApi.getOwnerBookings(),
+      propertiesApi.getLocations(),
+      propertiesApi.getAmenities(),
+    ])
+      .then(([a, b, c, d]) => {
+        if (live) {
+          list(a);
+          orders(b);
+          cities(c);
+          options(d);
+        }
+      })
+      .catch((e) => {
+        if (live) say(errorText(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, [allowed, user?.id, revision]);
+  const run = async (fn: () => Promise<unknown>) => {
+    say('');
+    busy(true);
+    try {
+      await fn();
+      reload();
+    } catch (e) {
+      say(errorText(e));
+    } finally {
+      busy(false);
+    }
+  };
+  const pick = (v: string) => {
+    say('');
+    select(v);
+    window.scrollTo(0, 0);
+  };
+  if (!allowed)
+    return (
+      <div className="wrap">
+        <p>{t('A host account is required')}</p>
+        {!user && (
+          <button className="btn mt-3" onClick={() => window.dispatchEvent(new Event('login'))}>
+            {t('Sign in')}
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <div className="wrap space-y-5">
+      <div className="line justify-between">
+        <h1 className="title">{t('Host')}</h1>
+        <button className="btn" onClick={() => pick(selected ? '' : 'new')}>
+          {t(selected ? 'Back' : 'Add property')}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="notice">
+          {t(error)}
+        </p>
+      )}
+      {selected ? (
+        <div className="flow">
+          <form
+            key={selected}
+            className="panel fields"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              const data = {
+                ...Object.fromEntries(form),
+                amenity_ids: form.getAll('amenity'),
+                is_active: form.has('is_active'),
+                latitude: form.get('latitude') || null,
+                longitude: form.get('longitude') || null,
+              };
+              run(async () => {
+                if (active) await api.patch('/owner/properties/' + active.id + '/', data);
+                else await api.post('/owner/properties/', data);
+                pick('');
+              });
+            }}
+          >
+            <label>
+              {t('Name')}
+              <input required name="title" defaultValue={active?.title} />
+            </label>
+            <label>
+              {t('City')}
+              <select required name="location_id" defaultValue={active?.location.id}>
+                {locations.map((c) => (
+                  <option value={c.id} key={c.id}>
+                    {t(c.city)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t('Address')}
+              <input name="address" required defaultValue={active?.address} />
+            </label>
+            <div className="grid sm:grid-cols-2 gap-3">
+              {(['latitude', 'longitude'] as const).map((k) => (
+                <label key={k}>
+                  {t(k)}
+                  <input type="number" name={k} step=".000001" defaultValue={active?.[k] ?? ''} />
+                </label>
+              ))}
+            </div>
+            <label>
+              {t('Property type')}
+              <select name="property_type" defaultValue={active?.property_type}>
+                {['APARTMENT', 'HOTEL', 'VILLA', 'STUDIO', 'HOSTEL'].map((x) => (
+                  <option key={x} value={x}>
+                    {t(x)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t('Description')}
+              <textarea required name="description" defaultValue={active?.description} />
+            </label>
+            <label>
+              {t('House rules')}
+              <textarea name="house_rules" defaultValue={active?.house_rules} />
+            </label>
+            <div className="grid sm:grid-cols-2 gap-3">
+              {(
+                [
+                  'price_per_night',
+                  'cleaning_fee',
+                  'max_guests',
+                  'bedrooms_count',
+                  'bathrooms_count',
+                ] as const
+              ).map((k, i) => (
+                <label key={k}>
+                  {t(k)} {i < 2 ? '(UAH)' : ''}
+                  <input
+                    name={k}
+                    required
+                    type="number"
+                    step={i < 2 ? 0.01 : 1}
+                    min={[0.01, 0, 1, 0, 0][i]}
+                    defaultValue={active?.[k] ?? [1800, 0, 2, 1, 1][i]}
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="line">
+              {amenities.map((a) => (
+                <label className="!flex-row" key={a.id}>
+                  <input
+                    type="checkbox"
+                    name="amenity"
+                    value={a.id}
+                    defaultChecked={active?.amenities.some((x) => x.id === a.id)}
+                  />
+                  {t(a.name)}
+                </label>
+              ))}
+            </div>
+            <label className="!flex-row">
+              <input name="is_active" type="checkbox" defaultChecked={active?.is_active ?? true} />
+              {t('Active')}
+            </label>
+            <button disabled={pending} className="btn">
+              {t('Submit for review')}
+            </button>
+          </form>
+          {active && (
+            <div className="space-y-4">
+              <form
+                className="panel fields"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget);
+                  run(() =>
+                    api.post('/owner/properties/' + active.id + '/closures/', Object.fromEntries(f)),
+                  );
+                }}
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <Link
-                      to={`/properties/${prop.id}`}
-                      className="font-bold text-gray-900 hover:text-booking-blue"
-                    >
-                      {prop.title}
+                <h3 className="font-bold">{t('Availability')}</h3>
+                {['check_in', 'check_out'].map((k, i) => (
+                  <label key={k}>
+                    {t(i ? 'Check-out' : 'Check-in')}
+                    <input type="date" name={k} required min={day(i)} />
+                  </label>
+                ))}
+                <button className="btn" disabled={pending}>
+                  {t('Block dates')}
+                </button>
+                {active.closures?.map((c) => (
+                  <button
+                    key={c.id}
+                    className="link"
+                    type="button"
+                    onClick={() =>
+                      run(() => api.delete('/owner/properties/' + active.id + '/closures/' + c.id + '/'))
+                    }
+                  >
+                    {c.check_in} → {c.check_out} · {t('Reopen')}
+                  </button>
+                ))}
+              </form>
+              <Upload home={active} reload={reload} />
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-3 md:grid-cols-2">
+            {!homes.length && <EmptyState />}
+            {homes.map((p) => (
+              <article key={p.id} className="panel space-y-3">
+                <div className="line justify-between">
+                  <b>{p.title}</b>
+                  <span
+                    className={
+                      'text-xs rounded-lg p-2 ' +
+                      (p.moderation_status === 'APPROVED'
+                        ? 'bg-green-100'
+                        : p.moderation_status === 'REJECTED'
+                          ? 'bg-red-100'
+                          : 'bg-amber-100')
+                    }
+                  >
+                    {t(p.moderation_status || '')} {!p.is_active && t('Hidden')}
+                  </span>
+                </div>
+                <p className="sub">
+                  {money(p.price_per_night)} · {p.moderation_note}
+                </p>
+                <div className="line">
+                  <button className="outline-btn" onClick={() => pick(p.id)}>
+                    {t('Edit')}
+                  </button>
+                  {p.moderation_status === 'APPROVED' && p.is_active && (
+                    <Link className="link" to={'/properties/' + p.id + '#reviews'}>
+                      {t('Reviews')}
                     </Link>
-                    <span className="text-sm font-extrabold text-booking-blue">
-                      {Number(prop.price_per_night).toLocaleString()} грн
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-gray-500">
-                    {prop.location.city}, {prop.address} • 3D-рендерів: {prop.images_3d?.length || 0}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-gray-100 pt-3">
+                  )}
                   <button
-                    type="button"
-                    onClick={() => setUploadTargetId(prop.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-booking-blue px-3 py-1.5 text-xs font-semibold text-booking-blue hover:bg-blue-50"
+                    className="link"
+                    onClick={() => {
+                      if (window.confirm(t('Delete property?')))
+                        run(() => cabinetApi.deleteOwnerProperty(p.id));
+                    }}
                   >
-                    <Upload className="h-3.5 w-3.5" />
-                    Додати 3D-рендер
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteProperty(prop.id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Видалити
+                    {t('Remove')}
                   </button>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
-        )}
-      </section>
-
-      {/* Заявки гостей */}
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold text-gray-900">Бронювання гостей</h2>
-        <div className="overflow-x-auto rounded-xl border border-booking-border bg-white shadow-sm">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase text-gray-500">
-              <tr>
-                <th className="px-4 py-3">Помешкання</th>
-                <th className="px-4 py-3">Гість</th>
-                <th className="px-4 py-3">Дати</th>
-                <th className="px-4 py-3">Сума</th>
-                <th className="px-4 py-3">Статус</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {bookings.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
-                    Бронювань поки що немає.
-                  </td>
-                </tr>
-              ) : (
-                bookings.map((b) => (
-                  <tr key={b.id}>
-                    <td className="px-4 py-3 font-semibold text-gray-900">{b.property.title}</td>
-                    <td className="px-4 py-3 text-gray-600">
-                      {b.guest_name || b.user?.email}
-                    </td>
-                    <td className="px-4 py-3 text-gray-600">
-                      {b.check_in} — {b.check_out} ({b.nights_count} ночей)
-                    </td>
-                    <td className="px-4 py-3 font-bold text-booking-blue">
-                      {Number(b.total_price).toLocaleString()} грн
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
-                        {b.status_display}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Модалка завантаження 3D */}
-      {uploadTargetId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form
-            onSubmit={handleUpload3D}
-            className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl"
-          >
-            <h3 className="text-lg font-bold text-gray-900">Завантаження 3D-рендеру (WebP)</h3>
-            <select
-              value={roomType}
-              onChange={(e) => setRoomType(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 p-2.5 text-sm"
-            >
-              <option value="LIVING_ROOM">Вітальня</option>
-              <option value="BEDROOM">Спальня</option>
-              <option value="KITCHEN">Кухня</option>
-              <option value="BATHROOM">Ванна кімната</option>
-              <option value="TERRACE">Тераса</option>
-            </select>
-            <input
-              type="text"
-              required
-              placeholder="Ракурс камери (напр. Панорама)"
-              value={cameraAngle}
-              onChange={(e) => setCameraAngle(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 p-2.5 text-sm"
-            />
-            <select
-              value={renderEngine}
-              onChange={(e) => setRenderEngine(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 p-2.5 text-sm"
-            >
-              <option value="Corona">Corona Renderer</option>
-              <option value="V-Ray">V-Ray</option>
-            </select>
-            <input
-              type="file"
-              accept="image/*"
-              required
-              onChange={(e) => setRenderFile(e.target.files?.[0] || null)}
-              className="w-full text-sm"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setUploadTargetId(null)}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-semibold"
-              >
-                Скасувати
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-booking-blue px-4 py-2 text-xs font-semibold text-white"
-              >
-                Завантажити
-              </button>
-            </div>
-          </form>
-        </div>
+          <h2 className="title">{t('Guest reservations')}</h2>
+          {bookings.length ? (
+            bookings.map((b) => (
+              <div className="panel line justify-between" key={b.id}>
+                <b>{b.property.title}</b>
+                <span>
+                  {b.guest_name || b.user?.first_name} · {b.check_in} → {b.check_out}
+                </span>
+                <span>
+                  {money(b.total_price)} · {t(b.status)}
+                </span>
+              </div>
+            ))
+          ) : (
+            <EmptyState />
+          )}
+        </>
       )}
     </div>
   );
 }
-
-export default OwnerCabinet;

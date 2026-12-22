@@ -1,3 +1,4 @@
+import { useLocale } from '../../locale';
 import React, { useEffect, useState } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 import { X } from 'lucide-react';
@@ -11,6 +12,7 @@ interface AuthModalProps {
 }
 
 const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'login' }) => {
+  const { t } = useLocale();
   const { login, register, googleLogin } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'login' | 'register'>(initialTab);
@@ -39,7 +41,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
     const maybeAxios = err as { response?: { data?: Record<string, unknown> } };
     const data = maybeAxios?.response?.data;
     if (!data) {
-      return 'Помилка авторизації. Перевірте введені дані або зʼєднання з сервером.';
+      return t('Request failed');
     }
     if (typeof data.detail === 'string') return data.detail;
     if (typeof data.error === 'string') return data.error;
@@ -49,7 +51,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
       if (Array.isArray(val) && typeof val[0] === 'string') return val[0];
       if (typeof val === 'string') return val;
     }
-    return 'Не вдалося виконати запит.';
+    return t('Request failed');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -62,7 +64,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
         await login(email, password);
       } else {
         if (password !== passwordConfirm) {
-          setError('Паролі не збігаються');
+          setError(t('Passwords do not match'));
           setLoading(false);
           return;
         }
@@ -88,17 +90,21 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+    >
+      <div className="max-h-[94vh] overflow-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900">
-            {activeTab === 'login' ? 'Вхід до Booking 3D' : 'Створення акаунту'}
+            {activeTab === 'login' ? t('Sign in to Booking 3D') : t('Create account')}
           </h2>
           <button
             type="button"
             onClick={onClose}
             className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100"
-            aria-label="Закрити"
+            aria-label={t('Close')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -117,7 +123,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
                 : 'text-gray-500 hover:text-gray-800'
             }`}
           >
-            Увійти
+            {t('Sign in')}
           </button>
           <button
             type="button"
@@ -131,7 +137,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
                 : 'text-gray-500 hover:text-gray-800'
             }`}
           >
-            Реєстрація
+            {t('Register')}
           </button>
         </div>
 
@@ -141,7 +147,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
               <div className="grid grid-cols-2 gap-3">
                 <input
                   type="text"
-                  placeholder="Ім'я"
+                  placeholder={t('First name')}
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
                   className="w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-booking-blue"
@@ -149,7 +155,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
                 />
                 <input
                   type="text"
-                  placeholder="Прізвище"
+                  placeholder={t('Last name')}
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                   className="w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-booking-blue"
@@ -158,14 +164,16 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-gray-600">Тип акаунту</label>
+                <label className="mb-1 block text-xs font-semibold text-gray-600">
+                  {t('Account type')}
+                </label>
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
                   className="w-full rounded-lg border border-gray-300 bg-white p-2.5 text-sm outline-none focus:border-booking-blue"
                 >
-                  <option value="USER">Гість / Мандрівник</option>
-                  <option value="OWNER">Власник житла (Орендодавець)</option>
+                  <option value="USER">{t('Guest')}</option>
+                  <option value="OWNER">{t('Host')}</option>
                 </select>
               </div>
             </>
@@ -182,7 +190,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
 
           <input
             type="password"
-            placeholder="Пароль"
+            placeholder={t('Password')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-booking-blue"
@@ -192,7 +200,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
           {activeTab === 'register' && (
             <input
               type="password"
-              placeholder="Повторіть пароль"
+              placeholder={t('Repeat password')}
               value={passwordConfirm}
               onChange={(e) => setPasswordConfirm(e.target.value)}
               className="w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-booking-blue"
@@ -211,37 +219,37 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
             disabled={loading}
             className="w-full rounded-lg bg-booking-blue py-2.5 text-sm font-semibold text-white transition hover:bg-booking-blue-dark disabled:opacity-50"
           >
-            {loading
-              ? 'Зачекайте...'
-              : activeTab === 'login'
-                ? 'Увійти'
-                : 'Зареєструватися'}
+            {loading ? t('Please wait') : activeTab === 'login' ? t('Sign in') : t('Sign up')}
           </button>
         </form>
 
-        <div className="my-4 flex items-center gap-3 text-xs text-gray-400">
-          <div className="h-px flex-1 bg-gray-200" />
-          <span>або</span>
-          <div className="h-px flex-1 bg-gray-200" />
-        </div>
+        {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+          <>
+            <div className="my-4 flex items-center gap-3 text-xs text-gray-400">
+              <div className="h-px flex-1 bg-gray-200" />
+              <span>{t('or')}</span>
+              <div className="h-px flex-1 bg-gray-200" />
+            </div>
 
-        <div className="flex justify-center">
-          <GoogleLogin
-            onSuccess={async (response) => {
-              if (response.credential) {
-                try {
-                  await googleLogin(response.credential);
-                  onClose();
-                } catch {
-                  setError('Помилка входу через Google');
-                }
-              }
-            }}
-            onError={() => {
-              setError('Google авторизація не вдалася');
-            }}
-          />
-        </div>
+            <div className="flex justify-center">
+              <GoogleLogin
+                onSuccess={async (response) => {
+                  if (response.credential) {
+                    try {
+                      await googleLogin(response.credential);
+                      onClose();
+                    } catch {
+                      setError(t('Google sign-in failed'));
+                    }
+                  }
+                }}
+                onError={() => {
+                  setError('Google авторизація не вдалася');
+                }}
+              />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

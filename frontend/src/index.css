@@ -4,8 +4,90 @@
 
 body {
   margin: 0;
-  font-family: BlinkMacSystemFont, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family:
+    BlinkMacSystemFont,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
   background-color: #f5f5f5;
   color: #1a1a1a;
   -webkit-font-smoothing: antialiased;
+}
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-6xl px-4 py-8;
+  }
+  .panel {
+    @apply rounded-2xl bg-white p-5 border border-slate-200 shadow-sm min-w-0;
+  }
+  .btn,
+  .outline-btn,
+  .chip {
+    @apply inline-flex justify-center items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn {
+    @apply bg-booking-blue-light text-white hover:bg-booking-blue;
+  }
+  .outline-btn {
+    @apply bg-white text-booking-blue border border-blue-200 hover:bg-blue-50;
+  }
+  .chip {
+    @apply rounded-full text-slate-700 bg-slate-100 hover:bg-blue-100;
+  }
+  .chip[aria-pressed='true'] {
+    @apply bg-booking-blue text-white;
+  }
+  .link {
+    @apply font-semibold text-sm text-booking-blue-light hover:underline;
+  }
+  .fields {
+    @apply flex flex-col gap-4;
+  }
+  .fields label,
+  .field {
+    @apply flex flex-col gap-1.5 text-sm font-semibold text-slate-700 min-w-0;
+  }
+  .control,
+  .fields input:not([type='checkbox']),
+  .fields select,
+  .fields textarea {
+    @apply block border border-slate-300 bg-white text-slate-900 text-sm font-normal px-3 py-2.5 w-full min-w-0 rounded-lg focus:ring-2 focus:ring-blue-300;
+  }
+  .line {
+    @apply flex gap-3 flex-wrap items-center;
+  }
+  .title {
+    @apply font-extrabold text-2xl sm:text-3xl tracking-tight text-slate-900;
+  }
+  .sub {
+    @apply text-sm text-slate-600;
+  }
+  .notice {
+    @apply text-sm rounded-lg px-3 py-2 bg-amber-50 text-amber-950;
+  }
+  .flow {
+    @apply grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] items-start;
+  }
+}
+body {
+  background: #f6f8fb;
+  color: #162941;
+}
+html {
+  scroll-padding-top: 80px;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #e9ac14;
+  outline-offset: 2px;
+}
+input[type='date'] {
+  max-width: 100%;
+  min-width: 0;
+}
+img {
+  max-width: 100%;
 }

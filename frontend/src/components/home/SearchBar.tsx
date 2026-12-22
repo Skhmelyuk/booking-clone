@@ -1,103 +1,79 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Calendar, MapPin, Search, Users } from 'lucide-react';
-
-interface SearchBarProps {
-  initialCity?: string;
-  initialCheckIn?: string;
-  initialCheckOut?: string;
-  initialGuests?: number;
+import { Search, MapPin } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useLocale } from '../../locale';
+export function day(n = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + n);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
 }
-
-function SearchBar({
-  initialCity = '',
-  initialCheckIn = '',
-  initialCheckOut = '',
-  initialGuests = 2,
-}: SearchBarProps) {
+export default function SearchBar() {
+  const { t } = useLocale();
+  const [q] = useSearchParams();
   const navigate = useNavigate();
-  const today = new Date().toISOString().split('T')[0];
-
-  const [city, setCity] = useState(initialCity);
-  const [checkIn, setCheckIn] = useState(initialCheckIn);
-  const [checkOut, setCheckOut] = useState(initialCheckOut);
-  const [guests, setGuests] = useState(initialGuests);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const params = new URLSearchParams();
-    if (city.trim()) params.set('city', city.trim());
-    if (checkIn) params.set('check_in', checkIn);
-    if (checkOut) params.set('check_out', checkOut);
-    if (guests > 0) params.set('guests', String(guests));
-
-    navigate(`/search?${params.toString()}`);
-  };
-
+  const [error, set] = useState(false);
   return (
     <form
-      onSubmit={handleSearch}
-      className="mx-auto -mt-7 max-w-6xl rounded-xl border-4 border-booking-yellow bg-white p-2 shadow-xl"
+      className="rounded-2xl bg-white p-4 shadow-lg border border-slate-200 text-slate-900 grid gap-3 grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_.7fr_auto] items-end"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        const next = new URLSearchParams(q);
+        for (const key of ['city', 'page', 'lat_min', 'lat_max', 'lng_min', 'lng_max']) next.delete(key);
+        data.forEach((v, k) => (String(v).trim() ? next.set(k, String(v).trim()) : next.delete(k)));
+        const a = next.get('check_in'),
+          b = next.get('check_out');
+        if (!!a !== !!b || (a && b && a >= b)) {
+          set(true);
+          return;
+        }
+        set(false);
+        navigate('/search?' + next);
+      }}
     >
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-12">
-        <div className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2.5 md:col-span-4">
-          <MapPin className="h-5 w-5 flex-shrink-0 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Куди ви їдете? (напр., Львів, Київ)"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            className="w-full text-sm text-gray-900 outline-none placeholder:text-gray-400"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2.5 md:col-span-3">
-          <Calendar className="h-4 w-4 flex-shrink-0 text-gray-400" />
-          <input
-            type="date"
-            min={today}
-            value={checkIn}
-            onChange={(e) => setCheckIn(e.target.value)}
-            aria-label="Дата заїзду"
-            className="w-full text-xs text-gray-900 outline-none sm:text-sm"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2.5 md:col-span-2">
-          <Calendar className="h-4 w-4 flex-shrink-0 text-gray-400" />
-          <input
-            type="date"
-            min={checkIn || today}
-            value={checkOut}
-            onChange={(e) => setCheckOut(e.target.value)}
-            aria-label="Дата виїзду"
-            className="w-full text-xs text-gray-900 outline-none sm:text-sm"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2.5 md:col-span-1">
-          <Users className="h-4 w-4 flex-shrink-0 text-gray-400" />
-          <input
-            type="number"
-            min={1}
-            max={16}
-            value={guests}
-            onChange={(e) => setGuests(Math.max(1, Number(e.target.value)))}
-            aria-label="Кількість гостей"
-            className="w-full text-sm text-gray-900 outline-none"
-          />
-        </div>
-
-        <button
-          type="submit"
-          className="flex items-center justify-center gap-2 rounded-lg bg-booking-blue-light px-5 py-2.5 text-sm font-bold text-white transition hover:bg-booking-blue md:col-span-2"
-        >
-          <Search className="h-4 w-4" />
-          <span>Знайти</span>
-        </button>
-      </div>
+      <label className="field col-span-2 lg:col-span-1">
+        <span className="line">
+          <MapPin size={15} />
+          {t('Destination')}
+        </span>
+        <input
+          className="control"
+          name="destination"
+          placeholder={t('City or country')}
+          defaultValue={q.get('destination') || q.get('city') || ''}
+        />
+      </label>
+      {['check_in', 'check_out'].map((k, i) => (
+        <label className="field" key={k}>
+          {t(i ? 'Check-out' : 'Check-in')}
+          <input className="control" type="date" min={day(i)} name={k} defaultValue={q.get(k) || ''} />
+        </label>
+      ))}
+      <label className="field">
+        {t('Guests')}
+        <input
+          name="guests"
+          type="number"
+          className="control"
+          min="1"
+          max="1000"
+          required
+          defaultValue={q.get('guests') || 2}
+        />
+      </label>
+      <button className="btn min-h-11">
+        <Search size={18} />
+        {t('Find')}
+      </button>
+      {error && (
+        <p role="alert" className="notice col-span-full">
+          {t('Choose both dates with check-out after check-in')}
+        </p>
+      )}
     </form>
   );
 }
-
-export default SearchBar;

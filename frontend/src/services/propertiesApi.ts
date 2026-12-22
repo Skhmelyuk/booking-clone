@@ -28,6 +28,8 @@ export interface PropertyItemDTO {
   rating_avg: string | number;
   reviews_count: number;
   location: LocationDTO;
+  latitude: number | null;
+  longitude: number | null;
   cover_image: string | null;
   has_3d: boolean;
   amenities: AmenityDTO[];
@@ -36,6 +38,14 @@ export interface PropertyItemDTO {
 export interface Property3DImageDTO {
   id: string;
   image: string;
+  is_360_panorama: boolean;
+  hotspots: {
+    label: string;
+    pitch: number;
+    yaw: number;
+    target_room_type?: string;
+    target_render_id?: string;
+  }[];
   room_type: 'LIVING_ROOM' | 'BEDROOM' | 'KITCHEN' | 'BATHROOM' | 'TERRACE';
   room_type_display: string;
   camera_angle: string;
@@ -46,13 +56,17 @@ export interface Property3DImageDTO {
 
 export interface PropertyDetailDTO extends PropertyItemDTO {
   description: string;
+  house_rules: string;
+  moderation_status?: string;
+  moderation_note?: string;
+  closures?: { id: number; check_in: string; check_out: string }[];
   is_active: boolean;
   is_favorite: boolean;
   images_3d: Property3DImageDTO[];
   images: Array<{ id: string; image: string; is_cover: boolean; display_order: number }>;
   owner: {
     id: string;
-    email: string;
+
     first_name: string;
     last_name: string;
     phone?: string | null;
@@ -62,6 +76,12 @@ export interface PropertyDetailDTO extends PropertyItemDTO {
 }
 
 export interface PropertySearchParams {
+  destination?: string;
+  min_rating?: number;
+  lat_min?: number;
+  lat_max?: number;
+  lng_min?: number;
+  lng_max?: number;
   city?: string;
   check_in?: string;
   check_out?: string;
@@ -86,18 +106,23 @@ export interface ReviewDTO {
   id: string;
   user: {
     id: string;
-    email: string;
+
     first_name: string;
     last_name: string;
   };
   property: string;
   rating: number;
   comment: string;
+  owner_reply: string;
+  owner_replied_at: string | null;
+  is_verified_stay: boolean;
   created_at: string;
 }
 
 export const propertiesApi = {
-  getProperties: async (params: PropertySearchParams = {}): Promise<PaginatedResponse<PropertyItemDTO>> => {
+  getProperties: async (
+    params: PropertySearchParams = {},
+  ): Promise<PaginatedResponse<PropertyItemDTO>> => {
     const response = await api.get<PaginatedResponse<PropertyItemDTO>>('/properties/', { params });
     return response.data;
   },
@@ -122,15 +147,22 @@ export const propertiesApi = {
     return response.data;
   },
 
-  createReview: async (propertyId: string, payload: { rating: number; comment: string }): Promise<ReviewDTO> => {
+  createReview: async (
+    propertyId: string,
+    payload: { rating: number; comment: string },
+  ): Promise<ReviewDTO> => {
     const response = await api.post<ReviewDTO>(`/properties/${propertyId}/reviews/`, payload);
     return response.data;
   },
 
   upload3DRender: async (propertyId: string, formData: FormData): Promise<Property3DImageDTO> => {
-    const response = await api.post<Property3DImageDTO>(`/properties/${propertyId}/images-3d/`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const response = await api.post<Property3DImageDTO>(
+      `/properties/${propertyId}/images-3d/`,
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      },
+    );
     return response.data;
   },
 };

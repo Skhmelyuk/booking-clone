@@ -1,0 +1,68 @@
+name: Booking checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: booking_db
+          POSTGRES_USER: booking_user
+          POSTGRES_PASSWORD: ci-local-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U booking_user -d booking_db"
+          --health-interval 3s --health-timeout 5s --health-retries 15
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PASSWORD: ci-local-password
+      DEMO_MODE: "True"
+      DEBUG: "True"
+      REDIS_URL: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Validate deployment configuration
+        run: |
+          docker compose config -q
+          ./scripts/release-local.sh config -q
+      - name: Django and PostgreSQL
+        working-directory: backend
+        run: |
+          python -m pip install -r requirements.txt ruff
+          ruff check --select F .
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yml
+          python manage.py test
+          python manage.py migrate
+          python manage.py seed_data
+      - name: Build client
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium --only-shell
+      - name: End-to-end tests
+        working-directory: frontend
+        run: |
+          python ../backend/manage.py runserver 127.0.0.1:8000 --noreload &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/api/health/
+          npx playwright test
