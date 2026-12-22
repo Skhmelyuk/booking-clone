@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Heart, MessageSquare } from 'lucide-react';
+import { resetFavorites } from '../components/property/PropertyCard';
+import { photo } from '../components/property/media';
+import { Heart, MessageSquare, Star, MapPin } from 'lucide-react';
 import { useLocale, useMeta } from '../locale';
 import { useAuth } from '../context/AuthContext';
 import { messagesApi } from '../services/messagesApi';
@@ -22,7 +24,7 @@ export default function PropertyDetail() {
     [error, fail] = useState(false),
     [note, say] = useState(''),
     [revision, refresh] = useState(0);
-  useMeta(p?.title || t('Stay'), p?.description, p?.cover_image);
+  useMeta(p?.title || t('Stay'), p?.description, photo(p?.cover_image));
   useEffect(() => {
     let active = true;
     fail(false);
@@ -69,12 +71,14 @@ export default function PropertyDetail() {
     }
   };
   return (
-    <div className="wrap space-y-5">
+    <div className="wrap detail space-y-5">
       <div className="line justify-between">
         <div>
           <h1 className="title">{p.title}</h1>
-          <p className="sub mt-2">
-            {t(p.location.city)} · {p.address} · ★ {Number(p.rating_avg) || '—'} ({p.reviews_count})
+          <p className="sub line mt-2">
+            <MapPin size={16} />
+            {t(p.location.city)} · {p.address} <Star size={15} fill="#da9e42" stroke="none" />{' '}
+            {Number(p.rating_avg) || '—'} ({p.reviews_count})
           </p>
         </div>
         <button
@@ -82,6 +86,7 @@ export default function PropertyDetail() {
           onClick={() =>
             run(async () => {
               await cabinetApi.toggleFavorite(id, p.is_favorite);
+              resetFavorites();
               set({ ...p, is_favorite: !p.is_favorite });
             })
           }
@@ -90,24 +95,7 @@ export default function PropertyDetail() {
           {t(p.is_favorite ? 'Saved' : 'Save')}
         </button>
       </div>
-      {p.images_3d.length > 0 && (
-        <Property3DGallery key={p.id} renders={p.images_3d} propertyTitle={p.title} />
-      )}
-      {p.images.length > 0 && (
-        <div className="grid gap-3 grid-cols-2">
-          {p.images.map((img) => (
-            <a key={img.id} href={img.image} target="_blank" rel="noreferrer">
-              <img
-                loading="lazy"
-                decoding="async"
-                src={img.image}
-                alt={p.title}
-                className={'w-full rounded-xl object-cover ' + (p.has_3d ? 'h-28' : 'aspect-video')}
-              />
-            </a>
-          ))}
-        </div>
-      )}
+      {(p.images.length > 0 || p.images_3d.length > 0) && <Property3DGallery key={p.id} property={p} />}
       <div className="flow">
         <div className="space-y-5">
           <section className="panel space-y-4">

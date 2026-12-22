@@ -33,44 +33,45 @@ export default function Home() {
     };
   }, [only]);
   return (
-    <>
-      <section className="bg-booking-blue text-white">
-        <div className="wrap pt-10 pb-24">
-          <h1 className="font-extrabold text-4xl sm:text-5xl tracking-tight">
-            {t('See your stay before you book')}
+    <div className="shell home">
+      <section className="hero">
+        <img src="/homiq/terrace.webp" alt="" width="2160" height="810" />
+        <div className="hero-copy">
+          <h1>
+            {t('A home of your own')}
+            <br />
+            {t('on every trip')}
           </h1>
-          <p className="mt-4 text-blue-100 text-lg">
-            {t('Explore rooms in 360°, compare prices and choose your dates.')}
-          </p>
+          <p>{t('Tour the rooms in 3D before you book.')}</p>
         </div>
       </section>
-      <div className="wrap -mt-16 pt-0">
-        <SearchBar />
-        <div className="line mt-6">
-          {['Львів', 'Київ', 'Одеса', 'Буковель', 'Варшава', 'Барселона'].map((city) => (
-            <Link key={city} className="outline-btn rounded-full" to={'/search?city=' + city}>
-              {t(city)}
-            </Link>
-          ))}
-        </div>
-        <div className="line justify-between mt-10 mb-5">
+      <SearchBar />
+      <div className="places">
+        <span>{t('Popular destinations')}</span>
+        {['Львів', 'Київ', 'Одеса', 'Буковель', 'Варшава', 'Барселона'].map((city) => (
+          <Link key={city} to={'/search?city=' + city}>
+            {t(city)}
+          </Link>
+        ))}
+      </div>
+      <section>
+        <div className="recommend">
           <h2 className="title">{t('Recommended stays')}</h2>
-          <div className="line">
-            <button className="chip" aria-pressed={only} onClick={() => toggle(!only)}>
-              {t('3D tours only')}
-            </button>
-            <Link className="link line" to="/search">
-              {t('All stays')}
-              <ArrowRight size={16} />
-            </Link>
-          </div>
+          <button className="tour-toggle" aria-pressed={only} onClick={() => toggle(!only)}>
+            <span />
+            <b>{t('3D tours only')}</b>
+          </button>
+          <Link className="link line" to="/search">
+            {t('All stays')}
+            <ArrowRight size={17} />
+          </Link>
         </div>
         {error ? (
           <EmptyState error retry={() => location.reload()} />
         ) : (
           <PropertyGrid properties={items} loading={loading} />
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

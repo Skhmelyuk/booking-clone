@@ -49,6 +49,10 @@ test('map, panorama, language and retained session', async ({ page }) => {
     .click();
   await page.getByRole('button', { name: '360°' }).click();
   await expect(page.locator('.pnlm-hotspot').first()).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: 'На весь екран' }).click();
+  await expect(page.locator('.gallery.expanded')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.gallery.expanded')).toHaveCount(0);
   await page.locator('.pnlm-hotspot').first().click();
   await expect(page.getByText(/Спальня · 360/)).toBeVisible();
   await page.getByRole('button', { name: 'EN', exact: true }).click();
@@ -122,4 +126,73 @@ test('administrator can access moderation and local Swagger', async ({ page }) =
   await expect(page.locator('.swagger-ui .info')).toContainText('Booking 3D Clone REST API', {
     timeout: 15000,
   });
+});
+
+test('host can review a new listing and return to edit before submitting', async ({ page }) => {
+  await login(page, 'owner');
+  await page.goto('/owner');
+  await page.getByRole('button', { name: 'Додати помешкання' }).click();
+  const form = page.locator('form.listing');
+  const next = form.getByRole('button', { name: 'Далі' });
+  const title = 'Студія в центрі';
+  await form.locator('[name=title]').fill(title);
+  await next.click();
+  await expect(form.locator('.pin-map')).toBeVisible();
+  await form.locator('[name=address]').fill('вул. Центральна, 10');
+  await next.click();
+  await form.locator('[name=description]').fill('Затишне помешкання для двох');
+  await next.click();
+  await expect(form.locator('.review-listing')).toContainText(title);
+  await form.locator('.steps button').first().click();
+  await expect(form.locator('[name=title]')).toHaveValue(title);
+});
+
+test('HOMIQ home fits phone, tablet and desktop with working photos', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.stay-card').first()).toBeVisible();
+  for (const width of [320, 360, 390, 768, 820, 1090, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      String(width),
+    ).toBeLessThanOrEqual(width);
+  }
+  for (const img of await page.locator('.hero img,.cover img').all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+  }
+});
+
+test('more than one panorama in the same room stays selectable', async ({ page }) => {
+  await page.goto('/');
+  const listing = page.getByRole('link', { name: /Сучасна 3D/ }).first();
+  const href = await listing.getAttribute('href');
+  // The demo has one panorama per room. Extend only this response, never the stored listing.
+  await page.route('**/api' + href + '/', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const tour = json.images_3d.find((item: { is_360_panorama: boolean }) => item.is_360_panorama);
+    json.images_3d.push({ ...tour, id: 'alternate-tour', camera_angle: 'Другий ракурс' });
+    await route.fulfill({ response, json });
+  });
+  await listing.click();
+  await page.getByRole('button', { name: '360°', exact: true }).click();
+  await page.getByRole('button', { name: '360° · 2' }).click();
+  await expect(page.locator('.gallery-label')).toContainText('Другий ракурс');
+});
+
+test('mobile account switcher keeps focus inside the dialog and closes on Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Увійти' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Реєстрація', exact: true }).click();
+  await dialog.getByRole('combobox').selectOption('OWNER');
+  await dialog.getByRole('button', { name: 'Закрити' }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement))).toBeTruthy();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
 });

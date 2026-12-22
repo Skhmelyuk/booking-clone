@@ -1,19 +1,22 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLocale, useMeta } from '../locale';
 import api, { errorText } from '../services/api';
 import { cabinetApi, type BookingRecordDTO } from '../services/cabinetApi';
 import type { PropertyItemDTO, ReviewDTO } from '../services/propertiesApi';
 import EmptyState from '../components/common/EmptyState';
+import { photo } from '../components/property/media';
 import PropertyCard from '../components/property/PropertyCard';
 const tabs = ['upcoming', 'current', 'past', 'cancelled', 'favorites', 'reviews', 'profile'] as const;
 export default function Cabinet() {
   const { t, money } = useLocale(),
     { user, updateUser } = useAuth();
   useMeta(t('My trips'));
-  const [tab, choose] = useState<(typeof tabs)[number]>('upcoming'),
-    [bookings, list] = useState<BookingRecordDTO[]>([]),
+  const [params, setParams] = useSearchParams();
+  const tab = tabs.find((k) => k === params.get('tab')) || 'upcoming';
+  const choose = (v: typeof tab) => setParams({ tab: v });
+  const [bookings, list] = useState<BookingRecordDTO[]>([]),
     [favorites, save] = useState<PropertyItemDTO[]>([]),
     [reviews, read] = useState<ReviewDTO[]>([]);
   const [revision, refresh] = useState(0),
@@ -60,7 +63,7 @@ export default function Cabinet() {
   return (
     <div className="wrap space-y-5">
       <h1 className="title">{t('My trips')}</h1>
-      <div className="line">
+      <div className="line tabbar">
         {tabs.map((k) => (
           <button key={k} className="chip" aria-pressed={tab === k} onClick={() => choose(k)}>
             {t(k)}
@@ -103,24 +106,16 @@ export default function Cabinet() {
         favorites.length ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {favorites.map((p) => (
-              <div key={p.id}>
-                <PropertyCard property={p} />
-                <button
-                  className="link mt-2"
-                  onClick={() =>
-                    cabinetApi
-                      .toggleFavorite(p.id, true)
-                      .then(() => refresh((x) => x + 1))
-                      .catch((e) => say(errorText(e)))
-                  }
-                >
-                  {t('Remove')}
-                </button>
-              </div>
+              <PropertyCard key={p.id} property={p} onRemove={() => refresh((x) => x + 1)} />
             ))}
           </div>
         ) : (
-          <EmptyState />
+          <div className="panel text-center space-y-4">
+            <p>{t('No favorites')}</p>
+            <Link className="btn" to="/search">
+              {t('Find a place')}
+            </Link>
+          </div>
         )
       ) : tab === 'reviews' ? (
         reviews.length ? (
@@ -135,7 +130,10 @@ export default function Cabinet() {
         )
       ) : bookings.length ? (
         bookings.map((b) => (
-          <div className="panel line justify-between" key={b.id}>
+          <div className="panel line trip" key={b.id}>
+            {b.property.cover_image && (
+              <img className="trip-img" src={photo(b.property.cover_image)!} alt="" />
+            )}
             <div>
               <Link className="link" to={'/properties/' + b.property.id}>
                 {b.property.title}

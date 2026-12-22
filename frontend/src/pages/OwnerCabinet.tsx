@@ -1,3 +1,6 @@
+import ListingForm from '../components/property/ListingForm';
+import { photo } from '../components/property/media';
+import { Plus, CloudUpload, CalendarDays } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -73,7 +76,23 @@ function Upload({ home, reload }: { home: Home; reload: () => void }) {
         }
       }}
     >
-      <h3 className="font-bold">{t('Photos and 3D')}</h3>
+      <h3 className="font-bold line">
+        <CloudUpload size={20} />
+        {t('Photos and 3D')}
+      </h3>
+      <div className="media-list">
+        {home.images.map((i) => (
+          <a key={i.id} href={photo(i.image)!} target="_blank" rel="noreferrer">
+            <img src={photo(i.image)!} alt={t('Photo')} />
+          </a>
+        ))}
+        {home.images_3d.map((i) => (
+          <a key={i.id} href={i.image} target="_blank" rel="noreferrer">
+            <img src={i.image} alt={t(i.room_type)} />
+            <span>{i.is_360_panorama ? '360°' : '3D'}</span>
+          </a>
+        ))}
+      </div>
       <select
         aria-label={t('Format')}
         value={mode}
@@ -203,19 +222,27 @@ export default function OwnerCabinet() {
   if (!allowed)
     return (
       <div className="wrap">
-        <p>{t('A host account is required')}</p>
-        {!user && (
-          <button className="btn mt-3" onClick={() => window.dispatchEvent(new Event('login'))}>
-            {t('Sign in')}
-          </button>
-        )}
+        <div className="host-welcome">
+          <img src="/homiq/brand.webp" alt="HOMIQ" width="142" />
+          <h1 className="title">{t('Welcome, host')}</h1>
+          <p>{t('List your stay')}</p>
+          <p className="sub">{t('A host account is required')}</p>
+          {!user && (
+            <button className="btn mt-3" onClick={() => window.dispatchEvent(new Event('login'))}>
+              {t('Sign in')}
+            </button>
+          )}
+        </div>
       </div>
     );
   return (
     <div className="wrap space-y-5">
       <div className="line justify-between">
-        <h1 className="title">{t('Host')}</h1>
+        <h1 className="title">
+          {t(selected === 'new' ? 'Create listing' : active ? 'Edit' : 'Your properties')}
+        </h1>
         <button className="btn" onClick={() => pick(selected ? '' : 'new')}>
+          {!selected && <Plus size={18} />}
           {t(selected ? 'Back' : 'Add property')}
         </button>
       </div>
@@ -225,115 +252,29 @@ export default function OwnerCabinet() {
         </p>
       )}
       {selected ? (
-        <div className="flow">
-          <form
-            key={selected}
-            className="panel fields"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = new FormData(e.currentTarget);
-              const data = {
-                ...Object.fromEntries(form),
-                amenity_ids: form.getAll('amenity'),
-                is_active: form.has('is_active'),
-                latitude: form.get('latitude') || null,
-                longitude: form.get('longitude') || null,
-              };
-              run(async () => {
-                if (active) await api.patch('/owner/properties/' + active.id + '/', data);
-                else await api.post('/owner/properties/', data);
-                pick('');
-              });
-            }}
-          >
-            <label>
-              {t('Name')}
-              <input required name="title" defaultValue={active?.title} />
-            </label>
-            <label>
-              {t('City')}
-              <select required name="location_id" defaultValue={active?.location.id}>
-                {locations.map((c) => (
-                  <option value={c.id} key={c.id}>
-                    {t(c.city)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('Address')}
-              <input name="address" required defaultValue={active?.address} />
-            </label>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {(['latitude', 'longitude'] as const).map((k) => (
-                <label key={k}>
-                  {t(k)}
-                  <input type="number" name={k} step=".000001" defaultValue={active?.[k] ?? ''} />
-                </label>
-              ))}
-            </div>
-            <label>
-              {t('Property type')}
-              <select name="property_type" defaultValue={active?.property_type}>
-                {['APARTMENT', 'HOTEL', 'VILLA', 'STUDIO', 'HOSTEL'].map((x) => (
-                  <option key={x} value={x}>
-                    {t(x)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('Description')}
-              <textarea required name="description" defaultValue={active?.description} />
-            </label>
-            <label>
-              {t('House rules')}
-              <textarea name="house_rules" defaultValue={active?.house_rules} />
-            </label>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {(
-                [
-                  'price_per_night',
-                  'cleaning_fee',
-                  'max_guests',
-                  'bedrooms_count',
-                  'bathrooms_count',
-                ] as const
-              ).map((k, i) => (
-                <label key={k}>
-                  {t(k)} {i < 2 ? '(UAH)' : ''}
-                  <input
-                    name={k}
-                    required
-                    type="number"
-                    step={i < 2 ? 0.01 : 1}
-                    min={[0.01, 0, 1, 0, 0][i]}
-                    defaultValue={active?.[k] ?? [1800, 0, 2, 1, 1][i]}
-                  />
-                </label>
-              ))}
-            </div>
-            <div className="line">
-              {amenities.map((a) => (
-                <label className="!flex-row" key={a.id}>
-                  <input
-                    type="checkbox"
-                    name="amenity"
-                    value={a.id}
-                    defaultChecked={active?.amenities.some((x) => x.id === a.id)}
-                  />
-                  {t(a.name)}
-                </label>
-              ))}
-            </div>
-            <label className="!flex-row">
-              <input name="is_active" type="checkbox" defaultChecked={active?.is_active ?? true} />
-              {t('Active')}
-            </label>
-            <button disabled={pending} className="btn">
-              {t('Submit for review')}
-            </button>
-          </form>
+        <div className={active ? 'flow' : 'new-listing'}>
+          {locations.length > 0 && (
+            <ListingForm
+              key={selected}
+              active={active}
+              locations={locations}
+              amenities={amenities}
+              pending={pending}
+              submit={(data) =>
+                run(async () => {
+                  if (active) {
+                    await api.patch('/owner/properties/' + active.id + '/', data);
+                    pick('');
+                  } else {
+                    const { data: created } = await api.post<Home>('/owner/properties/', data);
+                    list((current) => [created, ...current]);
+                    pick(created.id);
+                  }
+                  say('Property sent for review');
+                })
+              }
+            />
+          )}
           {active && (
             <div className="space-y-4">
               <form
@@ -346,7 +287,10 @@ export default function OwnerCabinet() {
                   );
                 }}
               >
-                <h3 className="font-bold">{t('Availability')}</h3>
+                <h3 className="font-bold line">
+                  <CalendarDays size={20} />
+                  {t('Availability')}
+                </h3>
                 {['check_in', 'check_out'].map((k, i) => (
                   <label key={k}>
                     {t(i ? 'Check-out' : 'Check-in')}
@@ -378,43 +322,46 @@ export default function OwnerCabinet() {
           <div className="grid gap-3 md:grid-cols-2">
             {!homes.length && <EmptyState />}
             {homes.map((p) => (
-              <article key={p.id} className="panel space-y-3">
-                <div className="line justify-between">
-                  <b>{p.title}</b>
-                  <span
-                    className={
-                      'text-xs rounded-lg p-2 ' +
-                      (p.moderation_status === 'APPROVED'
-                        ? 'bg-green-100'
-                        : p.moderation_status === 'REJECTED'
-                          ? 'bg-red-100'
-                          : 'bg-amber-100')
-                    }
-                  >
-                    {t(p.moderation_status || '')} {!p.is_active && t('Hidden')}
-                  </span>
-                </div>
-                <p className="sub">
-                  {money(p.price_per_night)} · {p.moderation_note}
-                </p>
-                <div className="line">
-                  <button className="outline-btn" onClick={() => pick(p.id)}>
-                    {t('Edit')}
-                  </button>
-                  {p.moderation_status === 'APPROVED' && p.is_active && (
-                    <Link className="link" to={'/properties/' + p.id + '#reviews'}>
-                      {t('Reviews')}
-                    </Link>
-                  )}
-                  <button
-                    className="link"
-                    onClick={() => {
-                      if (window.confirm(t('Delete property?')))
-                        run(() => cabinetApi.deleteOwnerProperty(p.id));
-                    }}
-                  >
-                    {t('Remove')}
-                  </button>
+              <article key={p.id} className="panel host-item">
+                {p.cover_image && <img src={photo(p.cover_image)!} alt="" />}
+                <div className="space-y-3 grow min-w-0">
+                  <div className="line justify-between">
+                    <b>{p.title}</b>
+                    <span
+                      className={
+                        'text-xs rounded-lg p-2 ' +
+                        (p.moderation_status === 'APPROVED'
+                          ? 'bg-green-100'
+                          : p.moderation_status === 'REJECTED'
+                            ? 'bg-red-100'
+                            : 'bg-amber-100')
+                      }
+                    >
+                      {t(p.moderation_status || '')} {!p.is_active && t('Hidden')}
+                    </span>
+                  </div>
+                  <p className="sub">
+                    {money(p.price_per_night)} · {p.moderation_note}
+                  </p>
+                  <div className="line">
+                    <button className="outline-btn" onClick={() => pick(p.id)}>
+                      {t('Edit')}
+                    </button>
+                    {p.moderation_status === 'APPROVED' && p.is_active && (
+                      <Link className="link" to={'/properties/' + p.id + '#reviews'}>
+                        {t('Reviews')}
+                      </Link>
+                    )}
+                    <button
+                      className="link"
+                      onClick={() => {
+                        if (window.confirm(t('Delete property?')))
+                          run(() => cabinetApi.deleteOwnerProperty(p.id));
+                      }}
+                    >
+                      {t('Remove')}
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}

@@ -1,4 +1,4 @@
-import { Search, MapPin } from 'lucide-react';
+import { Search, MapPin, CalendarDays, Users } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useLocale } from '../../locale';
@@ -15,10 +15,12 @@ export default function SearchBar() {
   const { t } = useLocale();
   const [q] = useSearchParams();
   const navigate = useNavigate();
+  const [start, pickStart] = useState(q.get('check_in') || '');
+  const [end, pickEnd] = useState(q.get('check_out') || '');
   const [error, set] = useState(false);
   return (
     <form
-      className="rounded-2xl bg-white p-4 shadow-lg border border-slate-200 text-slate-900 grid gap-3 grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_.7fr_auto] items-end"
+      className="stay-search"
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -35,38 +37,66 @@ export default function SearchBar() {
         navigate('/search?' + next);
       }}
     >
-      <label className="field col-span-2 lg:col-span-1">
-        <span className="line">
-          <MapPin size={15} />
-          {t('Destination')}
-        </span>
+      <label className="search-item where">
+        <MapPin />
+        <span>{t('Destination')}</span>
         <input
-          className="control"
           name="destination"
           placeholder={t('City or country')}
           defaultValue={q.get('destination') || q.get('city') || ''}
         />
       </label>
-      {['check_in', 'check_out'].map((k, i) => (
-        <label className="field" key={k}>
-          {t(i ? 'Check-out' : 'Check-in')}
-          <input className="control" type="date" min={day(i)} name={k} defaultValue={q.get(k) || ''} />
-        </label>
-      ))}
-      <label className="field">
-        {t('Guests')}
+      {['check_in', 'check_out'].map((k, i) => {
+        const value = i ? end : start;
+        return (
+          <label
+            className="search-item dates"
+            key={k}
+            onClick={(e) => {
+              const input = e.currentTarget.querySelector('input');
+              if (input && e.target !== input) {
+                e.preventDefault();
+                input.focus();
+                try {
+                  input.showPicker?.();
+                } catch {
+                  /* Native input remains available */
+                }
+              }
+            }}
+          >
+            <CalendarDays />
+            <span>{t(i ? 'Check-out' : 'Check-in')}</span>
+            <input
+              aria-label={t(i ? 'Check-out' : 'Check-in')}
+              type="date"
+              min={i && start ? start : day(i)}
+              name={k}
+              value={value}
+              onChange={(e) => (i ? pickEnd : pickStart)(e.target.value)}
+            />
+            {!value && (
+              <span aria-hidden className="date-hint">
+                {t('Choose date')}
+              </span>
+            )}
+          </label>
+        );
+      })}
+      <label className="search-item party">
+        <Users />
+        <span>{t('Guests')}</span>
         <input
           name="guests"
           type="number"
-          className="control"
           min="1"
           max="1000"
           required
           defaultValue={q.get('guests') || 2}
         />
       </label>
-      <button className="btn min-h-11">
-        <Search size={18} />
+      <button className="btn search-submit">
+        <Search size={20} />
         {t('Find')}
       </button>
       {error && (

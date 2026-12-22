@@ -1,5 +1,5 @@
 import { useLocale } from '../../locale';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 import { X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -32,6 +32,20 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
       setError('');
     }
   }, [isOpen, initialTab]);
+
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!isOpen || !element) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    element.showModal();
+    element.querySelector('input')?.focus();
+    return () => {
+      element.close();
+      document.body.style.overflow = overflow;
+    };
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
@@ -90,27 +104,48 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
   };
 
   return (
-    <div
-      role="dialog"
+    <dialog
+      ref={dialog}
+      onCancel={onClose}
+      onKeyDown={(event) => {
+        if (event.key !== 'Tab') return;
+        const items = event.currentTarget.querySelectorAll<HTMLElement>(
+          'button:enabled, input:enabled, select:enabled, iframe',
+        );
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && event.target === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && event.target === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }}
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      aria-labelledby="login-title"
+      className="login-dialog fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
     >
-      <div className="max-h-[94vh] overflow-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <div className="panel max-h-[94dvh] overflow-auto w-full max-w-md relative">
+        <img src="/homiq/brand.webp" alt="HOMIQ" className="mx-auto w-28 mb-4" />
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-gray-900">
-            {activeTab === 'login' ? t('Sign in to Booking 3D') : t('Create account')}
+          <h2 id="login-title" className="title text-center w-full">
+            {activeTab === 'login' ? t('Sign in to HOMIQ') : t('Create account')}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100"
+            className="round-action dismiss"
             aria-label={t('Close')}
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="mb-5 flex border-b border-gray-200">
+        <div className="auth-tabs mb-5 flex">
           <button
             type="button"
             onClick={() => {
@@ -141,12 +176,13 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className="fields">
           {activeTab === 'register' && (
             <>
               <div className="grid grid-cols-2 gap-3">
                 <input
                   type="text"
+                  aria-label={t('First name')}
                   placeholder={t('First name')}
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
@@ -155,6 +191,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
                 />
                 <input
                   type="text"
+                  aria-label={t('Last name')}
                   placeholder={t('Last name')}
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
@@ -164,10 +201,11 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-gray-600">
+                <label htmlFor="account-type" className="mb-1 block text-xs font-semibold text-gray-600">
                   {t('Account type')}
                 </label>
                 <select
+                  id="account-type"
                   value={role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
                   className="w-full rounded-lg border border-gray-300 bg-white p-2.5 text-sm outline-none focus:border-booking-blue"
@@ -182,6 +220,8 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
           <input
             type="email"
             placeholder="Email"
+            autoComplete="email"
+            aria-label="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-booking-blue"
@@ -190,6 +230,8 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
 
           <input
             type="password"
+            autoComplete={activeTab === 'login' ? 'current-password' : 'new-password'}
+            aria-label={t('Password')}
             placeholder={t('Password')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -200,6 +242,8 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
           {activeTab === 'register' && (
             <input
               type="password"
+              autoComplete="new-password"
+              aria-label={t('Repeat password')}
               placeholder={t('Repeat password')}
               value={passwordConfirm}
               onChange={(e) => setPasswordConfirm(e.target.value)}
@@ -209,16 +253,15 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
           )}
 
           {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700"
+            >
               {error}
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-booking-blue py-2.5 text-sm font-semibold text-white transition hover:bg-booking-blue-dark disabled:opacity-50"
-          >
+          <button type="submit" disabled={loading} className="btn">
             {loading ? t('Please wait') : activeTab === 'login' ? t('Sign in') : t('Sign up')}
           </button>
         </form>
@@ -244,14 +287,14 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialTab = 'lo
                   }
                 }}
                 onError={() => {
-                  setError('Google авторизація не вдалася');
+                  setError(t('Google sign-in failed'));
                 }}
               />
             </div>
           </>
         )}
       </div>
-    </div>
+    </dialog>
   );
 };
 

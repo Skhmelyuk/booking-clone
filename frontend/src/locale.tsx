@@ -3,15 +3,13 @@ import { initReactI18next, useTranslation } from 'react-i18next';
 import { createContext, useState, useContext, useEffect, type ReactNode } from 'react';
 import uk from './locales/uk.json';
 import en from './locales/en.json';
-i18n
-  .use(initReactI18next)
-  .init({
-    resources: { uk: { translation: uk }, en: { translation: en } },
-    lng: localStorage.getItem('lang') || 'uk',
-    fallbackLng: 'en',
-    keySeparator: false,
-    interpolation: { escapeValue: false },
-  });
+i18n.use(initReactI18next).init({
+  resources: { uk: { translation: uk }, en: { translation: en } },
+  lng: localStorage.getItem('lang') || 'uk',
+  fallbackLng: 'en',
+  keySeparator: false,
+  interpolation: { escapeValue: false },
+});
 const rates = { UAH: 1, EUR: 46, USD: 42 };
 type Currency = keyof typeof rates;
 const CurrencyContext = createContext({ unit: 'UAH' as Currency, change: (_v: Currency) => {} });
@@ -45,9 +43,9 @@ export function useLocale() {
     }).format(Number(price) / rate);
   return { unit, change, t, i18n, rate, money };
 }
-export function useMeta(title: string, description = 'Booking 3D', image?: string | null) {
+export function useMeta(title: string, description = 'HOMIQ', image?: string | null) {
   useEffect(() => {
-    document.title = title + ' · Booking 3D';
+    document.title = title + ' · HOMIQ';
     for (const [name, value] of Object.entries({
       'og:title': document.title,
       'og:description': description,

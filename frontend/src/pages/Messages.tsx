@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Send, MessagesSquare } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { messagesApi, type Chat, type Message } from '../services/messagesApi';
 import { useAuth } from '../context/AuthContext';
 import { useLocale, useMeta } from '../locale';
 import EmptyState from '../components/common/EmptyState';
 export default function Messages() {
-  const { t } = useLocale(),
+  const { t, i18n } = useLocale(),
     { user } = useAuth();
   useMeta(t('Messages'));
   const [q, setQ] = useSearchParams(),
@@ -54,14 +55,20 @@ export default function Messages() {
       ) : error ? (
         <EmptyState error retry={() => refresh((x) => x + 1)} />
       ) : !chats.length ? (
-        <EmptyState />
+        <div className="panel space-y-4 text-center">
+          <MessagesSquare size={38} className="mx-auto text-booking-blue" />
+          <p>{t('Contact a host to start')}</p>
+          <Link className="btn" to="/search">
+            {t('Find a place')}
+          </Link>
+        </div>
       ) : (
         <div className="grid md:grid-cols-[300px_auto] gap-4">
           <div className="panel fields">
             {chats.map((c) => (
               <button
                 key={c.id}
-                className={'text-left rounded-xl p-3 ' + (id === c.id ? 'bg-blue-100' : 'bg-slate-100')}
+                className={'text-left rounded-xl p-3 ' + (id === c.id ? 'bg-[#dceaf6]' : 'bg-[#f5efe6]')}
                 onClick={() => {
                   load([]);
                   setQ({ id: c.id });
@@ -79,12 +86,16 @@ export default function Messages() {
                     key={m.id}
                     className={
                       'w-fit max-w-[86%] p-3 rounded-xl break-words ' +
-                      (m.sender === user.id ? 'bg-booking-blue text-white ml-auto' : 'bg-slate-100')
+                      (m.sender === user.id ? 'bg-booking-blue text-white ml-auto' : 'bg-[#f5efe6]')
                     }
                   >
                     {m.text}
                     <small className="block mt-1">
-                      {new Date(m.created_at).toLocaleString()} {m.is_read ? '✓✓' : ''}
+                      {new Date(m.created_at).toLocaleString(
+                        i18n.language === 'uk' ? 'uk-UA' : 'en-GB',
+                        { dateStyle: 'short', timeStyle: 'short' },
+                      )}{' '}
+                      {m.is_read ? '✓✓' : ''}
                     </small>
                   </div>
                 ))}
@@ -107,7 +118,10 @@ export default function Messages() {
                 }}
               >
                 <input required name="message" maxLength={2000} placeholder={t('Message')} />
-                <button className="btn">{t('Send')}</button>
+                <button className="btn">
+                  <Send size={16} />
+                  {t('Send')}
+                </button>
               </form>
             </div>
           )}

@@ -1,72 +1,130 @@
 import { Link } from 'react-router-dom';
-import { Box, MapPin, Star } from 'lucide-react';
+import { Box, MapPin, Heart, Star } from 'lucide-react';
 import { useLocale } from '../../locale';
+import { useAuth } from '../../context/AuthContext';
+import { cabinetApi } from '../../services/cabinetApi';
+import { useEffect, useState } from 'react';
 import type { PropertyItemDTO } from '../../services/propertiesApi';
+import { photo } from './media';
+
+// Cards in the same gallery share a single request for the current account.
+let favoriteList: Promise<Set<string>> | undefined;
+let favoriteUser: string | undefined;
+export function resetFavorites() {
+  favoriteList = undefined;
+}
 export default function PropertyCard({
   property: p,
   query = '',
   hover,
+  onRemove,
 }: {
   property: PropertyItemDTO;
   query?: string;
   hover?: (id: string) => void;
+  onRemove?: () => void;
 }) {
-  const { t, money } = useLocale();
+  const { t, money } = useLocale(),
+    { user } = useAuth();
+  const [saved, mark] = useState(!!onRemove),
+    [busy, wait] = useState(false),
+    [failed, error] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (!user) {
+      mark(false);
+      resetFavorites();
+    }
+    if (user && !onRemove) {
+      if (user.id !== favoriteUser) {
+        favoriteUser = user.id;
+        resetFavorites();
+      }
+      favoriteList ??= cabinetApi.getFavorites().then((items) => new Set(items.map((item) => item.id)));
+      favoriteList
+        .then((ids) => {
+          if (alive) mark(ids.has(p.id));
+        })
+        .catch(resetFavorites);
+    }
+    return () => {
+      alive = false;
+    };
+  }, [user?.id, p.id, onRemove]);
+  const toggle = async () => {
+    if (!user) {
+      window.dispatchEvent(new Event('login'));
+      return;
+    }
+    wait(true);
+    error(false);
+    try {
+      await cabinetApi.toggleFavorite(p.id, saved);
+      resetFavorites();
+      mark(!saved);
+      if (saved) onRemove?.();
+    } catch {
+      error(true);
+    } finally {
+      wait(false);
+    }
+  };
   return (
-    <Link
-      to={'/properties/' + p.id + query}
-      onMouseEnter={() => hover?.(p.id)}
-      onMouseLeave={() => hover?.('')}
-      className="bg-white overflow-hidden rounded-2xl shadow-sm border border-slate-200 hover:shadow-lg transition block"
-    >
-      <div className="relative bg-slate-200">
-        {p.cover_image ? (
-          <img
-            loading="lazy"
-            decoding="async"
-            className="aspect-[16/9] w-full object-cover"
-            src={p.cover_image}
-            alt={p.title}
-          />
-        ) : (
-          <div className="aspect-[16/9] grid place-content-center">
-            <Box size={56} />
+    <article className="stay-card" onMouseEnter={() => hover?.(p.id)} onMouseLeave={() => hover?.('')}>
+      <Link to={'/properties/' + p.id + query}>
+        <div className="cover">
+          {p.cover_image ? (
+            <img loading="lazy" decoding="async" src={photo(p.cover_image)!} alt="" />
+          ) : (
+            <Box size={46} />
+          )}
+          {p.has_3d && (
+            <span className="tour-badge">
+              <Box size={16} />
+              {t('3D tour')}
+            </span>
+          )}
+        </div>
+        <div className="card-copy">
+          <div className="card-line">
+            <span>
+              <MapPin size={15} />
+              {t(p.location.city)}, {t(p.location.country)}
+            </span>
+            {Number(p.rating_avg) > 0 && (
+              <strong>
+                <Star size={15} />
+                {Number(p.rating_avg).toFixed(1)}
+              </strong>
+            )}
           </div>
-        )}
-        {p.has_3d && (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-slate-900/85 px-3 py-1 font-semibold text-xs text-white">
-            <Box size={14} />
-            {t('3D tour')}
-          </span>
-        )}
-      </div>
-      <div className="p-4 space-y-2">
-        <div className="flex justify-between gap-2">
-          <h3 className="font-bold leading-snug">{p.title}</h3>
-          <strong className="flex gap-1 text-sm items-start">
-            <Star size={16} fill="#febb02" stroke="none" />
-            {Number(p.rating_avg) || '—'}
-          </strong>
+          <h3>{p.title}</h3>
+          <div className="sub truncate">
+            {t('Guests')} {p.max_guests} · {t('Bedrooms')} {p.bedrooms_count} ·{' '}
+            {p.amenities
+              .slice(0, 2)
+              .map((a) => t(a.name))
+              .join(' · ')}
+          </div>
+          <div className="night-price">
+            <strong>{money(p.price_per_night)}</strong> / {t('night')}
+          </div>
         </div>
-        <p className="sub flex gap-1">
-          <MapPin size={15} />
-          {t(p.location.city)}, {t(p.location.country)}
+      </Link>
+      <button
+        disabled={busy}
+        onClick={toggle}
+        className="heart"
+        aria-pressed={saved}
+        aria-label={t(saved ? 'Remove from favorites' : 'Add to favorites') + ' · ' + p.title}
+      >
+        <Heart size={20} fill={saved ? 'currentColor' : 'none'} />
+      </button>
+      {failed && (
+        <p className="notice" role="alert">
+          {t('Request failed')}
         </p>
-        <p className="sub truncate">
-          {p.amenities
-            .slice(0, 3)
-            .map((a) => t(a.name))
-            .join(' · ')}
-        </p>
-        <div className="line justify-between border-t pt-3">
-          <span className="sub">
-            {t('Guests')} · {p.max_guests}
-          </span>
-          <span>
-            <b>{money(p.price_per_night)}</b> / {t('night')}
-          </span>
-        </div>
-      </div>
-    </Link>
+      )}
+    </article>
   );
 }

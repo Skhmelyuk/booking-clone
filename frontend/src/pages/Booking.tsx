@@ -1,3 +1,5 @@
+import { photo } from '../components/property/media';
+import { ArrowLeft, CreditCard, UserRound } from 'lucide-react';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useLocale, useMeta } from '../locale';
@@ -12,7 +14,7 @@ export default function Booking() {
   const { id = '' } = useParams(),
     navigate = useNavigate(),
     { user } = useAuth(),
-    { t } = useLocale();
+    { t, unit } = useLocale();
   const stay = useStay(id);
   useMeta(t('Your reservation'));
   const [prop, set] = useState<PropertyDetailDTO>(),
@@ -29,10 +31,14 @@ export default function Booking() {
   if (failed) return <EmptyState error retry={() => location.reload()} />;
   if (!prop) return <div className="wrap">…</div>;
   return (
-    <div className="wrap space-y-5">
+    <div className="wrap checkout space-y-5">
+      <button className="line link" onClick={() => navigate('/properties/' + id + stay.query)}>
+        <ArrowLeft size={16} />
+        {t('Return to stay')}
+      </button>
       <h1 className="title">{t('Your reservation')}</h1>
       <div className="flow">
-        <div className="panel space-y-4">
+        <div className="panel space-y-4 book-form">
           <h2 className="text-xl font-semibold">{prop.title}</h2>
           <p>
             {prop.address} · {t(prop.location.city)}
@@ -82,6 +88,10 @@ export default function Booking() {
                 }
               }}
             >
+              <strong className="line">
+                <UserRound size={18} />
+                {t('Guest information')}
+              </strong>
               <label>
                 {t('Full name')}
                 <input
@@ -90,18 +100,26 @@ export default function Booking() {
                   defaultValue={[user.first_name, user.last_name].join(' ').trim()}
                 />
               </label>
-              <label>
-                Email
-                <input required name="email" type="email" defaultValue={user.email} />
-              </label>
-              <label>
-                {t('Phone')}
-                <input name="phone" type="tel" defaultValue={user.phone || ''} />
-              </label>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <label>
+                  Email
+                  <input required name="email" type="email" defaultValue={user.email} />
+                </label>
+                <label>
+                  {t('Phone')}
+                  <input name="phone" type="tel" defaultValue={user.phone || ''} />
+                </label>
+              </div>
               <label>
                 {t('Special requests')}
                 <textarea name="requests" maxLength={2000} />
               </label>
+              {!stripe && (
+                <strong className="line pt-4 border-t">
+                  <CreditCard size={19} />
+                  {t('Payment')}
+                </strong>
+              )}
               {!stripe && (
                 <label>
                   {t('Demo payment')}
@@ -110,6 +128,11 @@ export default function Booking() {
                     <option value="fail">{t('Decline test card')}</option>
                   </select>
                 </label>
+              )}
+              {stay.calc?.available && (
+                <p className="font-bold">
+                  {t('Total')} · {Number(stay.calc.total_price).toLocaleString('uk-UA')} UAH
+                </p>
               )}
               <p className="sub">{t('Training demo · sample exchange rates · no real charges')}</p>
               {error && (
@@ -125,9 +148,11 @@ export default function Booking() {
         </div>
         <fieldset className="panel max-lg:row-start-1 space-y-3" disabled={!!intent || pending}>
           {prop.cover_image && (
-            <img className="rounded-xl w-full" src={prop.cover_image} alt={prop.title} />
+            <img className="rounded-xl w-full" src={photo(prop.cover_image)!} alt={prop.title} />
           )}
+          <b className="lg:hidden block">{prop.title}</b>
           <Stay stay={stay} max={prop.max_guests} />
+          {unit !== 'UAH' && <p className="sub">{t('Pay in UAH')}</p>}
         </fieldset>
       </div>
     </div>

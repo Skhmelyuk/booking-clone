@@ -1,6 +1,6 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Map, List } from 'lucide-react';
+import { Map, List, SlidersHorizontal, ArrowLeft, ArrowRight } from 'lucide-react';
 import { propertiesApi, type PropertyItemDTO, type AmenityDTO } from '../services/propertiesApi';
 import SearchBar from '../components/home/SearchBar';
 import PropertyCard from '../components/property/PropertyCard';
@@ -65,10 +65,18 @@ export default function Search() {
   const reset = { lat_min: '', lng_min: '', lat_max: '', lng_max: '' };
   return (
     <div className="wrap">
-      <SearchBar key={q.get('city') || q.get('destination')} />
+      <SearchBar
+        key={[
+          q.get('city'),
+          q.get('destination'),
+          q.get('check_in'),
+          q.get('check_out'),
+          q.get('guests'),
+        ].join('|')}
+      />
       <div className="line justify-between mt-7 mb-4">
         <h1 className="title">
-          {t('Search')} · {count}
+          {t(q.get('destination') || q.get('city') || 'All stays')} · {count}
         </h1>
         <div className="line">
           <select
@@ -100,8 +108,11 @@ export default function Search() {
           </button>
         </div>
       </div>
-      <details className="panel mb-5">
-        <summary className="cursor-pointer font-bold">{t('Filters')}</summary>
+      <details className="panel filters mb-5">
+        <summary className="cursor-pointer font-bold">
+          <SlidersHorizontal size={18} />
+          {t('Filters')}
+        </summary>
         <form
           key={query + unit}
           className="fields mt-5"
@@ -228,7 +239,7 @@ export default function Search() {
           ) : !items.length ? (
             <EmptyState text={t('No stays found')} />
           ) : (
-            <div className={'grid gap-4 sm:grid-cols-2 ' + (map ? '' : 'lg:grid-cols-3')}>
+            <div className={'grid gap-x-5 gap-y-8 sm:grid-cols-2 ' + (map ? '' : 'lg:grid-cols-3')}>
               {items.map((p) => (
                 <PropertyCard property={p} key={p.id} hover={highlight} query={query} />
               ))}
@@ -241,7 +252,7 @@ export default function Search() {
                 disabled={page <= 1}
                 onClick={() => update({ page: String(page - 1) })}
               >
-                ←
+                <ArrowLeft size={18} aria-label={t('Back')} />
               </button>
               {page} / {Math.ceil(count / 10)}
               <button
@@ -249,7 +260,7 @@ export default function Search() {
                 disabled={page * 10 >= count}
                 onClick={() => update({ page: String(page + 1) })}
               >
-                →
+                <ArrowRight size={18} aria-label={t('Next')} />
               </button>
             </div>
           )}

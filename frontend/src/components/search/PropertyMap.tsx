@@ -1,16 +1,10 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { feature } from 'topojson-client';
-import atlas from 'world-atlas/countries-110m.json';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { PropertyItemDTO } from '../../services/propertiesApi';
 import { useLocale } from '../../locale';
-import type { Topology, GeometryCollection } from 'topojson-specification';
-const land = feature(
-  atlas as unknown as Topology,
-  atlas.objects.countries as unknown as GeometryCollection,
-);
+import { land } from './land';
 export default function PropertyMap({
   items,
   onMove,

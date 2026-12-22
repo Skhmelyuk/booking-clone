@@ -1,132 +1,174 @@
 import { useState, lazy, Suspense, useEffect } from 'react';
-import { Maximize, Minimize, Rotate3D, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { Property3DImageDTO as Render } from '../../services/propertiesApi';
+import {
+  Maximize,
+  Minimize,
+  Rotate3D,
+  ChevronLeft,
+  ChevronRight,
+  Images,
+  ExternalLink,
+  Box,
+} from 'lucide-react';
+import { photo } from './media';
+import type { PropertyDetailDTO } from '../../services/propertiesApi';
 import { useLocale } from '../../locale';
 const Panorama = lazy(() => import('./Panorama'));
-export function Property3DGallery({
-  renders,
-  propertyTitle,
-}: {
-  renders: Render[];
-  propertyTitle: string;
-}) {
+
+export function Property3DGallery({ property }: { property: PropertyDetailDTO }) {
   const { t } = useLocale();
-  const [selected, select] = useState(renders[0]),
-    [full, expand] = useState(false);
+  const renders = property.images_3d;
+  const pictures = [...property.images].sort((a, b) => Number(b.is_cover) - Number(a.is_cover));
   const rooms = Array.from(new Set(renders.map((r) => r.room_type)));
-  const angles = renders.filter((r) => r.room_type === selected.room_type);
-  const angle = (n: number) =>
-    select(angles[(angles.indexOf(selected) + n + angles.length) % angles.length]);
+  const [id, select] = useState(pictures[0]?.id ?? renders[0]?.id);
+  const [full, expand] = useState(false);
+  const selected = renders.find((r) => r.id === id);
+  const picture = pictures.find((p) => p.id === id);
+  const angles = selected
+    ? renders.filter((r) => r.room_type === selected.room_type && !r.is_360_panorama)
+    : pictures;
+  // Keep every tour accessible, including alternate panoramas of a single room.
+  const tours = renders.filter((r) => r.is_360_panorama && r.room_type === selected?.room_type);
+  const panorama = tours[0] || renders.find((r) => r.is_360_panorama);
+  const step = (offset: number) => {
+    const i = angles.findIndex((r) => r.id === id);
+    if (angles.length) select(angles[(i + offset + angles.length) % angles.length].id);
+  };
+  const source = selected?.image || photo(picture?.image);
   useEffect(() => {
+    if (!full) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') expand(false);
     };
     document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, []);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener('keydown', esc);
+    };
+  }, [full]);
   return (
-    <section
-      className={
-        'bg-slate-950 text-white overflow-hidden flex flex-col ' +
-        (full ? 'fixed inset-0 z-50' : 'rounded-2xl')
-      }
-    >
-      <div className={'relative ' + (full ? 'grow min-h-0' : 'h-[320px] md:h-[520px]')}>
-        {selected.is_360_panorama ? (
+    <section className={'gallery ' + (full ? 'expanded' : '')}>
+      <div className="gallery-view">
+        {selected?.is_360_panorama ? (
           <Suspense fallback="…">
             <Panorama
-              key={selected.id}
+              key={id}
               render={selected}
               go={(spot) => {
                 const dest =
                   renders.find((r) => r.id === spot.target_render_id) ||
                   renders.find((r) => r.is_360_panorama && r.room_type === spot.target_room_type) ||
                   renders.find((r) => r.room_type === spot.target_room_type);
-                if (dest) select(dest);
+                if (dest) select(dest.id);
               }}
             />
           </Suspense>
         ) : (
-          <img
-            className="w-full h-full object-cover"
-            src={selected.image}
-            alt={propertyTitle + ' ' + selected.camera_angle}
-          />
+          source && <img className="h-full w-full" src={source} alt={property.title} />
         )}
-        <button
-          className="absolute top-4 right-4 p-3 z-10 rounded-full bg-black/60"
-          aria-label={t('Fullscreen')}
-          onClick={() => expand(!full)}
-        >
-          {full ? <Minimize /> : <Maximize />}
-        </button>
-        {!selected.is_360_panorama && angles.length > 1 && (
+        <div className="line absolute top-4 right-4 z-10">
+          {source && !selected?.is_360_panorama && (
+            <a
+              className="glass"
+              href={source}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t('Open image')}
+            >
+              <ExternalLink size={19} />
+            </a>
+          )}
+          <button
+            className="glass"
+            aria-label={full ? t('Close') : t('Fullscreen')}
+            onClick={() => expand(!full)}
+          >
+            {full ? <Minimize size={20} /> : <Maximize size={20} />}
+          </button>
+        </div>
+        {!selected?.is_360_panorama && angles.length > 1 && (
           <>
             <button
-              className="absolute left-3 top-1/2 rounded-full bg-black/50 p-2"
+              className="glass absolute left-4 top-1/2 -translate-y-1/2"
               aria-label={t('Previous view')}
-              onClick={() => angle(-1)}
+              onClick={() => step(-1)}
             >
               <ChevronLeft />
             </button>
             <button
-              className="absolute right-3 top-1/2 rounded-full bg-black/50 p-2"
+              className="glass absolute right-4 top-1/2 -translate-y-1/2"
               aria-label={t('Next view')}
-              onClick={() => angle(1)}
+              onClick={() => step(1)}
             >
               <ChevronRight />
             </button>
           </>
         )}
-        <span className="absolute bottom-3 left-3 p-2 bg-black/60 rounded-lg text-xs pointer-events-none">
-          {t(selected.room_type)} · {selected.camera_angle} · {selected.render_engine}
-        </span>
+        {selected && (
+          <span className="gallery-label">
+            {t(selected.room_type)} · {selected.camera_angle} · {selected.render_engine}
+          </span>
+        )}
       </div>
-      <div className="line justify-between p-4">
+      <div className="gallery-controls line justify-between">
         <div className="line">
+          {pictures.length > 0 && (
+            <button className="chip" aria-pressed={!!picture} onClick={() => select(pictures[0].id)}>
+              <Images size={17} />
+              {t('Photo')}
+            </button>
+          )}
           {rooms.map((room) => (
             <button
               key={room}
-              className={
-                'text-sm px-3 py-2 rounded-lg ' +
-                (selected.room_type === room ? 'bg-booking-blue-light' : 'bg-white/10')
-              }
+              className="chip"
+              aria-pressed={selected?.room_type === room}
               onClick={() =>
                 select(
-                  renders.find(
-                    (r) => r.room_type === room && r.is_360_panorama === selected.is_360_panorama,
-                  ) || renders.find((r) => r.room_type === room)!,
+                  (
+                    renders.find(
+                      (r) => r.room_type === room && r.is_360_panorama === !!selected?.is_360_panorama,
+                    ) || renders.find((r) => r.room_type === room)!
+                  ).id,
                 )
               }
             >
+              <Box size={17} />
               {t(room)}
             </button>
           ))}
-        </div>
-        <div className="line">
-          {angles.map((r) => (
-            <button
-              key={r.id}
-              className={
-                'overflow-hidden rounded-lg border-2 ' +
-                (selected.id === r.id ? 'border-booking-yellow' : 'border-transparent')
-              }
-              onClick={() => select(r)}
-            >
-              {r.is_360_panorama ? (
-                <span className="line gap-1 p-2 text-booking-yellow">
-                  <Rotate3D size={18} />
+          {tours.length > 1
+            ? tours.map((tour, index) => (
+                <button
+                  key={tour.id}
+                  className="chip panorama"
+                  aria-pressed={id === tour.id}
+                  title={tour.camera_angle}
+                  onClick={() => select(tour.id)}
+                >
+                  <Rotate3D size={19} /> 360° · {index + 1}
+                </button>
+              ))
+            : panorama && (
+                <button
+                  className="chip panorama"
+                  aria-pressed={!!selected?.is_360_panorama}
+                  onClick={() => select(panorama.id)}
+                >
+                  <Rotate3D size={19} />
                   360°
-                </span>
-              ) : (
-                <img
-                  className="w-16 h-10 object-cover"
-                  loading="lazy"
-                  decoding="async"
-                  alt={r.camera_angle}
-                  src={r.image}
-                />
+                </button>
               )}
+        </div>
+        <div className="line angles">
+          {angles.map((r, i) => (
+            <button key={r.id} aria-pressed={r.id === id} onClick={() => select(r.id)}>
+              <img
+                src={photo(r.image)!}
+                loading="lazy"
+                alt={'camera_angle' in r ? r.camera_angle : t('View') + ' ' + (i + 1)}
+              />
             </button>
           ))}
         </div>

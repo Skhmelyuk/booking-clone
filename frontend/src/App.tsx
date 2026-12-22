@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { BrowserRouter, Route, Routes, useLocation, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -17,6 +17,9 @@ const Status = lazy(() => import('./pages/PaymentStatus'));
 function Content() {
   const { pathname } = useLocation();
   const { user } = useAuth();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   return (
     <main className="grow min-w-0">
       <ErrorBoundary key={pathname + (user?.id || '')}>
@@ -41,7 +44,7 @@ export default function App() {
   const content = (
     <CurrencyProvider>
       <AuthProvider>
-        <BrowserRouter>
+        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <div className="min-h-screen flex flex-col">
             <Header />
             <Content />

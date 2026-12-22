@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import { Bell, Box, Menu, X } from 'lucide-react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Bell, Heart, Menu, X, Globe2, UserRound, MessagesSquare, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import api from '../../services/api';
+
 import { messagesApi, type Notice } from '../../services/messagesApi';
 import { useLocale } from '../../locale';
 import AuthModal from '../auth/AuthModal';
@@ -30,7 +30,7 @@ function Notices() {
   return (
     <div className="relative">
       <button
-        className="line"
+        className="round-action"
         aria-label={t('Notifications')}
         onClick={() => {
           toggle(!open);
@@ -42,10 +42,10 @@ function Notices() {
         }}
       >
         <Bell size={19} />
-        {count || ''}
+        {count > 0 && <small>{count}</small>}
       </button>
       {open && (
-        <div className="absolute top-9 right-0 panel w-64 max-h-80 overflow-auto z-50 text-slate-900">
+        <div className="notices panel max-h-80 overflow-auto z-50">
           <strong>{t('Notifications')}</strong>
           {items.length === 0 && <p>{t('Nothing here yet')}</p>}
           {items.map((item) => (
@@ -70,103 +70,139 @@ export default function Header() {
   const { t, i18n, unit, change } = useLocale();
   const [modal, show] = useState<'login' | 'register' | null>(null);
   const [menu, setMenu] = useState(false);
-  const [status, setStatus] = useState('...');
+
+  const { pathname, search } = useLocation();
+  const lang = i18n.language;
   useEffect(() => {
-    const ping = () =>
-      api
-        .get('/health/')
-        .then(() => setStatus('Online'))
-        .catch(() => setStatus('Offline'));
-    ping();
-    const timer = setInterval(ping, 30000);
     const login = () => show('login');
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        show(null);
+        setMenu(false);
+      }
+    };
     window.addEventListener('login', login);
+    window.addEventListener('keydown', escape);
     return () => {
-      clearInterval(timer);
       window.removeEventListener('login', login);
+      window.removeEventListener('keydown', escape);
     };
   }, []);
-  const lang = i18n.language;
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+  useEffect(() => {
+    setMenu(false);
+  }, [pathname, search]);
+  const language = () => {
+    const v = lang === 'uk' ? 'en' : 'uk';
+    localStorage.setItem('lang', v);
+    i18n.changeLanguage(v);
+  };
   return (
     <>
-      <header className="bg-booking-blue text-white relative z-40">
-        <div className="max-w-6xl mx-auto px-4 flex items-center justify-between flex-wrap py-4 gap-3">
-          <Link className="flex items-center font-extrabold tracking-tight text-xl" to="/">
-            <Box className="mr-1 text-booking-yellow" />
-            Booking<span className="text-booking-yellow">3D</span>
+      <header className="shell site-header">
+        <Link className="brand" to="/">
+          <img width="122" height="41" alt="HOMIQ" src="/homiq/brand.webp" />
+        </Link>
+        <nav
+          id="pages"
+          className={menu ? 'main-nav expanded' : 'main-nav'}
+          onClick={() => setMenu(false)}
+        >
+          <NavLink to="/search" className={pathname === '/' ? 'active' : undefined}>
+            {t('Explore stays')}
+          </NavLink>
+          <NavLink to="/cabinet" className={pathname === '/cabinet' && !search ? 'active' : 'trips'}>
+            {t('My trips')}
+          </NavLink>
+          <NavLink to="/owner">{t(user?.role === 'OWNER' ? 'Host' : 'For hosts')}</NavLink>
+          <Link className="compact" to="/cabinet?tab=favorites">
+            {t('favorites')}
           </Link>
-          <nav
-            className={
-              (menu ? 'flex' : 'hidden') +
-              ' w-full order-last flex-wrap items-center gap-4 text-sm font-semibold xl:flex xl:w-auto xl:order-none'
-            }
-            onClick={() => setMenu(false)}
+          <NavLink className="compact" to="/messages">
+            {t('Messages')}
+          </NavLink>
+          {user?.role === 'ADMIN' && <a href="/admin/">{t('ADMIN')}</a>}
+          {!user && (
+            <button className="compact" onClick={() => show('register')}>
+              {t('Register')}
+            </button>
+          )}
+        </nav>
+        <div className="nav-actions">
+          <button className="action" onClick={language} title={lang === 'uk' ? 'English' : 'Українська'}>
+            <Globe2 size={18} />
+            {lang === 'uk' ? 'EN' : 'UA'}
+          </button>
+          <select
+            className="currency"
+            aria-label={t('Currency')}
+            value={unit}
+            onChange={(e) => change(e.target.value as typeof unit)}
           >
-            {Object.entries({
-              '/search': 'Search',
-              '/cabinet': 'My trips',
-              '/owner': 'Host',
-              '/messages': 'Messages',
-            }).map(([url, label]) => (
-              <NavLink
-                key={url}
-                className={({ isActive }) => (isActive ? 'text-booking-yellow' : 'hover:underline')}
-                to={url}
-              >
-                {t(label)}
-              </NavLink>
+            {['UAH', 'EUR', 'USD'].map((x) => (
+              <option key={x}>{x}</option>
             ))}
-            {user?.role === 'ADMIN' && <a href="/admin/">Admin</a>}
-          </nav>
-          <div className="line text-xs font-semibold">
-            <span className="hidden md:inline">API: {status}</span>
-            <button
-              onClick={() => {
-                const v = lang === 'uk' ? 'en' : 'uk';
-                localStorage.setItem('lang', v);
-                i18n.changeLanguage(v);
-              }}
-            >
-              {lang === 'uk' ? 'EN' : 'UA'}
-            </button>
-            <select
-              className="bg-booking-blue text-white"
-              aria-label={t('Currency')}
-              value={unit}
-              onChange={(e) => change(e.target.value as typeof unit)}
-            >
-              {['UAH', 'EUR', 'USD'].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-            {user && <Notices key={user.id} />}
-            <button aria-label={t('Menu')} className="xl:hidden" onClick={() => setMenu(!menu)}>
-              {menu ? <X /> : <Menu />}
-            </button>
-          </div>
-          <div className="line text-sm max-sm:w-full max-sm:justify-end">
-            {user ? (
-              <>
-                <Link to="/cabinet" className="max-w-48 truncate">
-                  {user.first_name || user.email} · {t(user.role)}
-                </Link>
-                <button onClick={logout}>{t('Sign out')}</button>
-              </>
-            ) : (
-              <>
-                <button onClick={() => show('login')}>{t('Sign in')}</button>
-                <button
-                  className="rounded-lg bg-white text-booking-blue font-bold px-3 py-2"
-                  onClick={() => show('register')}
-                >
-                  {t('Register')}
-                </button>
-              </>
-            )}
-          </div>
+          </select>
+          <span className="divider" />
+          <Link
+            className="round-action favorite-btn"
+            title={t('favorites')}
+            aria-label={t('favorites')}
+            to="/cabinet?tab=favorites"
+          >
+            <Heart size={22} fill={search === '?tab=favorites' ? 'currentColor' : 'none'} />
+          </Link>
+          {user ? (
+            <>
+              <Link
+                className="round-action desktop"
+                aria-label={t('Messages')}
+                title={t('Messages')}
+                to="/messages"
+              >
+                <MessagesSquare size={21} />
+              </Link>
+              <Notices key={user.id} />
+              <Link className="btn profile-link" to="/cabinet?tab=profile" aria-label={t('profile')}>
+                <UserRound size={19} />
+                <span className="truncate max-w-24">{user.first_name || user.email}</span>
+              </Link>
+              <button
+                className="round-action"
+                title={t('Sign out')}
+                aria-label={t('Sign out')}
+                onClick={logout}
+              >
+                <LogOut size={19} />
+                <span className="sr-only">{t('Sign out')}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="desktop" onClick={() => show('register')}>
+                {t('Register')}
+              </button>
+              <button
+                className="btn profile-link"
+                aria-label={t('Sign in')}
+                onClick={() => show('login')}
+              >
+                <UserRound size={19} />
+                <span>{t('Sign in')}</span>
+              </button>
+            </>
+          )}
+          <button
+            className="round-action compact"
+            aria-label={t('Menu')}
+            aria-expanded={menu}
+            aria-controls="pages"
+            onClick={() => setMenu(!menu)}
+          >
+            {menu ? <X /> : <Menu />}
+          </button>
         </div>
       </header>
       {modal && <AuthModal isOpen onClose={() => show(null)} initialTab={modal} />}
