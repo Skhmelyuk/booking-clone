@@ -1,209 +1,211 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import { Activity, Building2, Menu, X } from 'lucide-react';
-import api from '../../services/api';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Bell, Heart, Menu, X, Globe2, UserRound, MessagesSquare, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+
+import { messagesApi, type Notice } from '../../services/messagesApi';
+import { useLocale } from '../../locale';
 import AuthModal from '../auth/AuthModal';
-
-function Header() {
-  const [apiOnline, setApiOnline] = useState<boolean | null>(null);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register'>('login');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const { user, isAuthenticated, logout } = useAuth();
-
+function Notices() {
+  const { t } = useLocale();
+  const [items, set] = useState<Notice[]>([]);
+  const [open, toggle] = useState(false);
   useEffect(() => {
-    const checkBackend = async () => {
-      try {
-        const response = await api.get('/health/');
-        setApiOnline(response.data?.status === 'ok');
-      } catch {
-        setApiOnline(false);
+    let active = true;
+    const load = () =>
+      messagesApi
+        .notices()
+        .then((v) => {
+          if (active) set(v);
+        })
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, 8000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+  const count = items.filter((i) => !i.is_read).length;
+  return (
+    <div className="relative">
+      <button
+        className="round-action"
+        aria-label={t('Notifications')}
+        onClick={() => {
+          toggle(!open);
+          if (!open && count)
+            messagesApi
+              .markRead()
+              .then(() => set(items.map((i) => ({ ...i, is_read: true }))))
+              .catch(() => {});
+        }}
+      >
+        <Bell size={19} />
+        {count > 0 && <small>{count}</small>}
+      </button>
+      {open && (
+        <div className="notices panel max-h-80 overflow-auto z-50">
+          <strong>{t('Notifications')}</strong>
+          {items.length === 0 && <p>{t('Nothing here yet')}</p>}
+          {items.map((item) => (
+            <Link
+              key={item.id}
+              to={item.target}
+              onClick={() => toggle(false)}
+              className="block text-xs py-3 border-b"
+            >
+              <b>{t(item.event)}</b>
+              <br />
+              {item.title}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+export default function Header() {
+  const { user, logout } = useAuth();
+  const { t, i18n, unit, change } = useLocale();
+  const [modal, show] = useState<'login' | 'register' | null>(null);
+  const [menu, setMenu] = useState(false);
+
+  const { pathname, search } = useLocation();
+  const lang = i18n.language;
+  useEffect(() => {
+    const login = () => show('login');
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        show(null);
+        setMenu(false);
       }
     };
-
-    checkBackend();
-    const interval = setInterval(checkBackend, 15000);
-    return () => clearInterval(interval);
+    window.addEventListener('login', login);
+    window.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('login', login);
+      window.removeEventListener('keydown', escape);
+    };
   }, []);
-
-  const openAuthModal = (tab: 'login' | 'register') => {
-    setAuthInitialTab(tab);
-    setIsAuthModalOpen(true);
-    setMobileMenuOpen(false);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+  useEffect(() => {
+    setMenu(false);
+  }, [pathname, search]);
+  const language = () => {
+    const v = lang === 'uk' ? 'en' : 'uk';
+    localStorage.setItem('lang', v);
+    i18n.changeLanguage(v);
   };
-
-  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `text-sm font-medium transition ${
-      isActive ? 'text-booking-yellow' : 'text-white/90 hover:text-booking-yellow'
-    }`;
-
   return (
     <>
-      <header className="sticky top-0 z-40 bg-booking-blue text-white shadow-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4">
-          <Link to="/" className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            <Building2 className="h-6 w-6 text-booking-yellow" />
-            <span>
-              Booking<span className="text-booking-yellow">3D</span>
-            </span>
+      <header className="shell site-header">
+        <Link className="brand" to="/">
+          <img width="122" height="41" alt="HOMIQ" src="/homiq/brand.webp" />
+        </Link>
+        <nav
+          id="pages"
+          className={menu ? 'main-nav expanded' : 'main-nav'}
+          onClick={() => setMenu(false)}
+        >
+          <NavLink to="/search" className={pathname === '/' ? 'active' : undefined}>
+            {t('Explore stays')}
+          </NavLink>
+          <NavLink to="/cabinet" className={pathname === '/cabinet' && !search ? 'active' : 'trips'}>
+            {t('My trips')}
+          </NavLink>
+          <NavLink to="/owner">{t(user?.role === 'OWNER' ? 'Host' : 'For hosts')}</NavLink>
+          <Link className="compact" to="/cabinet?tab=favorites">
+            {t('favorites')}
           </Link>
-
-          {/* Навігація для десктопу */}
-          <nav className="hidden items-center gap-6 md:flex">
-            <NavLink to="/" className={navLinkClass}>
-              Головна
-            </NavLink>
-            <NavLink to="/search" className={navLinkClass}>
-              Пошук житла
-            </NavLink>
-            <NavLink to="/cabinet" className={navLinkClass}>
-              Мої бронювання
-            </NavLink>
-            <NavLink to="/owner" className={navLinkClass}>
-              Для власників
-            </NavLink>
-          </nav>
-
-          {/* Права частина (десктоп) */}
-          <div className="hidden items-center gap-3 md:flex">
-            <div className="flex items-center gap-1.5 rounded-full bg-booking-blue-dark px-3 py-1 text-xs">
-              <Activity className="h-3.5 w-3.5 text-gray-300" />
-              <span className="text-gray-300">API:</span>
-              {apiOnline === null ? (
-                <span className="text-gray-400">...</span>
-              ) : apiOnline ? (
-                <span className="flex items-center font-semibold text-green-400">
-                  <span className="mr-1.5 h-2 w-2 animate-pulse rounded-full bg-green-400" />
-                  Online
-                </span>
-              ) : (
-                <span className="flex items-center font-semibold text-red-400">
-                  <span className="mr-1.5 h-2 w-2 rounded-full bg-red-400" />
-                  Offline
-                </span>
-              )}
-            </div>
-
-            {isAuthenticated && user ? (
-              <div className="flex items-center gap-3">
-                <div className="text-right leading-tight">
-                  <div className="text-sm font-semibold">
-                    {user.first_name || user.email} {user.last_name}
-                  </div>
-                  <span className="inline-block rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                    {user.role}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-booking-blue transition hover:bg-gray-100"
-                >
-                  Вийти
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openAuthModal('login')}
-                  className="rounded-lg border border-white/80 px-3 py-1.5 text-sm font-semibold transition hover:bg-white/10"
-                >
-                  Увійти
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal('register')}
-                  className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-booking-blue transition hover:bg-gray-100"
-                >
-                  Реєстрація
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Мобільна кнопка меню */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="rounded-lg p-2 text-white hover:bg-white/10 md:hidden"
-            aria-label="Відкрити меню"
+          <NavLink className="compact" to="/messages">
+            {t('Messages')}
+          </NavLink>
+          {user?.role === 'ADMIN' && <a href="/admin/">{t('ADMIN')}</a>}
+          {!user && (
+            <button className="compact" onClick={() => show('register')}>
+              {t('Register')}
+            </button>
+          )}
+        </nav>
+        <div className="nav-actions">
+          <button className="action" onClick={language} title={lang === 'uk' ? 'English' : 'Українська'}>
+            <Globe2 size={18} />
+            {lang === 'uk' ? 'EN' : 'UA'}
+          </button>
+          <select
+            className="currency"
+            aria-label={t('Currency')}
+            value={unit}
+            onChange={(e) => change(e.target.value as typeof unit)}
           >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            {['UAH', 'EUR', 'USD'].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+          <span className="divider" />
+          <Link
+            className="round-action favorite-btn"
+            title={t('favorites')}
+            aria-label={t('favorites')}
+            to="/cabinet?tab=favorites"
+          >
+            <Heart size={22} fill={search === '?tab=favorites' ? 'currentColor' : 'none'} />
+          </Link>
+          {user ? (
+            <>
+              <Link
+                className="round-action desktop"
+                aria-label={t('Messages')}
+                title={t('Messages')}
+                to="/messages"
+              >
+                <MessagesSquare size={21} />
+              </Link>
+              <Notices key={user.id} />
+              <Link className="btn profile-link" to="/cabinet?tab=profile" aria-label={t('profile')}>
+                <UserRound size={19} />
+                <span className="truncate max-w-24">{user.first_name || user.email}</span>
+              </Link>
+              <button
+                className="round-action"
+                title={t('Sign out')}
+                aria-label={t('Sign out')}
+                onClick={logout}
+              >
+                <LogOut size={19} />
+                <span className="sr-only">{t('Sign out')}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="desktop" onClick={() => show('register')}>
+                {t('Register')}
+              </button>
+              <button
+                className="btn profile-link"
+                aria-label={t('Sign in')}
+                onClick={() => show('login')}
+              >
+                <UserRound size={19} />
+                <span>{t('Sign in')}</span>
+              </button>
+            </>
+          )}
+          <button
+            className="round-action compact"
+            aria-label={t('Menu')}
+            aria-expanded={menu}
+            aria-controls="pages"
+            onClick={() => setMenu(!menu)}
+          >
+            {menu ? <X /> : <Menu />}
           </button>
         </div>
-
-        {/* Мобільне меню */}
-        {mobileMenuOpen && (
-          <div className="space-y-3 border-t border-white/15 bg-booking-blue-dark px-4 py-4 md:hidden">
-            <div className="flex flex-col gap-2.5">
-              <NavLink to="/" onClick={() => setMobileMenuOpen(false)} className={navLinkClass}>
-                Головна
-              </NavLink>
-              <NavLink to="/search" onClick={() => setMobileMenuOpen(false)} className={navLinkClass}>
-                Пошук житла
-              </NavLink>
-              <NavLink to="/cabinet" onClick={() => setMobileMenuOpen(false)} className={navLinkClass}>
-                Мої бронювання
-              </NavLink>
-              <NavLink to="/owner" onClick={() => setMobileMenuOpen(false)} className={navLinkClass}>
-                Для власників
-              </NavLink>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-white/15 pt-3">
-              <span className="text-xs text-gray-300">
-                API: {apiOnline === null ? '...' : apiOnline ? 'Online' : 'Offline'}
-              </span>
-
-              {isAuthenticated && user ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold">
-                    {user.first_name} ({user.role})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      logout();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="rounded bg-white px-2.5 py-1 text-xs font-semibold text-booking-blue"
-                  >
-                    Вийти
-                  </button>
-                </div>
-              ) : (
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openAuthModal('login')}
-                    className="rounded border border-white px-2.5 py-1 text-xs font-semibold"
-                  >
-                    Увійти
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openAuthModal('register')}
-                    className="rounded bg-white px-2.5 py-1 text-xs font-semibold text-booking-blue"
-                  >
-                    Реєстрація
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
       </header>
-
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        initialTab={authInitialTab}
-      />
+      {modal && <AuthModal isOpen onClose={() => show(null)} initialTab={modal} />}
     </>
   );
 }
-
-export default Header;

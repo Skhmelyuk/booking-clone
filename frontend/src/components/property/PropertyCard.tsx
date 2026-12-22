@@ -1,67 +1,130 @@
 import { Link } from 'react-router-dom';
-import { MapPin, Users } from 'lucide-react';
+import { Box, MapPin, Heart, Star } from 'lucide-react';
+import { useLocale } from '../../locale';
+import { useAuth } from '../../context/AuthContext';
+import { cabinetApi } from '../../services/cabinetApi';
+import { useEffect, useState } from 'react';
 import type { PropertyItemDTO } from '../../services/propertiesApi';
-import { Badge3D } from '../ui/Badge3D';
-import { RatingBadge } from '../ui/RatingBadge';
+import { photo } from './media';
 
-interface PropertyCardProps {
-  property: PropertyItemDTO;
+// Cards in the same gallery share a single request for the current account.
+let favoriteList: Promise<Set<string>> | undefined;
+let favoriteUser: string | undefined;
+export function resetFavorites() {
+  favoriteList = undefined;
 }
-
-const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=800&q=80';
-
-function PropertyCard({ property }: PropertyCardProps) {
+export default function PropertyCard({
+  property: p,
+  query = '',
+  hover,
+  onRemove,
+}: {
+  property: PropertyItemDTO;
+  query?: string;
+  hover?: (id: string) => void;
+  onRemove?: () => void;
+}) {
+  const { t, money } = useLocale(),
+    { user } = useAuth();
+  const [saved, mark] = useState(!!onRemove),
+    [busy, wait] = useState(false),
+    [failed, error] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (!user) {
+      mark(false);
+      resetFavorites();
+    }
+    if (user && !onRemove) {
+      if (user.id !== favoriteUser) {
+        favoriteUser = user.id;
+        resetFavorites();
+      }
+      favoriteList ??= cabinetApi.getFavorites().then((items) => new Set(items.map((item) => item.id)));
+      favoriteList
+        .then((ids) => {
+          if (alive) mark(ids.has(p.id));
+        })
+        .catch(resetFavorites);
+    }
+    return () => {
+      alive = false;
+    };
+  }, [user?.id, p.id, onRemove]);
+  const toggle = async () => {
+    if (!user) {
+      window.dispatchEvent(new Event('login'));
+      return;
+    }
+    wait(true);
+    error(false);
+    try {
+      await cabinetApi.toggleFavorite(p.id, saved);
+      resetFavorites();
+      mark(!saved);
+      if (saved) onRemove?.();
+    } catch {
+      error(true);
+    } finally {
+      wait(false);
+    }
+  };
   return (
-    <Link
-      to={`/properties/${property.id}`}
-      className="group flex flex-col overflow-hidden rounded-xl border border-booking-border bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
-    >
-      <div className="relative h-52 w-full overflow-hidden bg-gray-200">
-        <img
-          src={property.cover_image || FALLBACK_IMAGE}
-          alt={property.title}
-          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-        />
-        {property.has_3d && (
-          <div className="absolute left-3 top-3">
-            <Badge3D size="sm" />
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <div>
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="line-clamp-2 text-base font-bold text-gray-900 group-hover:text-booking-blue">
-              {property.title}
-            </h3>
-            <RatingBadge rating={property.rating_avg} reviewsCount={property.reviews_count} />
-          </div>
-
-          <p className="mt-1.5 flex items-center gap-1 text-xs text-gray-500">
-            <MapPin className="h-3.5 w-3.5 text-gray-400" />
+    <article className="stay-card" onMouseEnter={() => hover?.(p.id)} onMouseLeave={() => hover?.('')}>
+      <Link to={'/properties/' + p.id + query}>
+        <div className="cover">
+          {p.cover_image ? (
+            <img loading="lazy" decoding="async" src={photo(p.cover_image)!} alt="" />
+          ) : (
+            <Box size={46} />
+          )}
+          {p.has_3d && (
+            <span className="tour-badge">
+              <Box size={16} />
+              {t('3D tour')}
+            </span>
+          )}
+        </div>
+        <div className="card-copy">
+          <div className="card-line">
             <span>
-              {property.location.city}, {property.address}
+              <MapPin size={15} />
+              {t(p.location.city)}, {t(p.location.country)}
             </span>
-          </p>
-        </div>
-
-        <div className="mt-4 flex items-end justify-between border-t border-gray-100 pt-3">
-          <div className="flex items-center gap-1 text-xs text-gray-500">
-            <Users className="h-3.5 w-3.5" />
-            <span>до {property.max_guests} гостей</span>
+            {Number(p.rating_avg) > 0 && (
+              <strong>
+                <Star size={15} />
+                {Number(p.rating_avg).toFixed(1)}
+              </strong>
+            )}
           </div>
-          <div className="text-right">
-            <span className="block text-[11px] text-gray-400">за 1 ніч</span>
-            <span className="text-lg font-extrabold text-booking-blue">
-              {Number(property.price_per_night).toLocaleString()} грн
-            </span>
+          <h3>{p.title}</h3>
+          <div className="sub truncate">
+            {t('Guests')} {p.max_guests} · {t('Bedrooms')} {p.bedrooms_count} ·{' '}
+            {p.amenities
+              .slice(0, 2)
+              .map((a) => t(a.name))
+              .join(' · ')}
+          </div>
+          <div className="night-price">
+            <strong>{money(p.price_per_night)}</strong> / {t('night')}
           </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+      <button
+        disabled={busy}
+        onClick={toggle}
+        className="heart"
+        aria-pressed={saved}
+        aria-label={t(saved ? 'Remove from favorites' : 'Add to favorites') + ' · ' + p.title}
+      >
+        <Heart size={20} fill={saved ? 'currentColor' : 'none'} />
+      </button>
+      {failed && (
+        <p className="notice" role="alert">
+          {t('Request failed')}
+        </p>
+      )}
+    </article>
   );
 }
-
-export default PropertyCard;

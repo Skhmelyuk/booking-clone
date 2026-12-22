@@ -1,239 +1,186 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Calendar, Heart, Lock, Trash2 } from 'lucide-react';
-import PropertyCard from '../components/property/PropertyCard';
+import { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useLocale, useMeta } from '../locale';
+import api, { errorText } from '../services/api';
 import { cabinetApi, type BookingRecordDTO } from '../services/cabinetApi';
-import type { PropertyItemDTO } from '../services/propertiesApi';
-
-function GuestCabinet() {
-  const { isAuthenticated } = useAuth();
-  const navigate = useNavigate();
-
-  const [activeTab, setActiveTab] = useState<'bookings' | 'favorites'>('bookings');
-  const [bookingFilter, setBookingFilter] = useState<'active' | 'past' | 'cancelled'>('active');
-
-  const [bookings, setBookings] = useState<BookingRecordDTO[]>([]);
-  const [favorites, setFavorites] = useState<PropertyItemDTO[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
-
-  const loadData = useCallback(async () => {
-    if (!isAuthenticated) return;
-    setIsLoading(true);
-    try {
-      if (activeTab === 'bookings') {
-        const data = await cabinetApi.getMyBookings(bookingFilter);
-        setBookings(data);
-      } else {
-        const data = await cabinetApi.getFavorites();
-        setFavorites(data);
-      }
-    } catch (err) {
-      console.error('Помилка завантаження кабінету:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAuthenticated, activeTab, bookingFilter]);
-
+import type { PropertyItemDTO, ReviewDTO } from '../services/propertiesApi';
+import EmptyState from '../components/common/EmptyState';
+import { photo } from '../components/property/media';
+import PropertyCard from '../components/property/PropertyCard';
+const tabs = ['upcoming', 'current', 'past', 'cancelled', 'favorites', 'reviews', 'profile'] as const;
+export default function Cabinet() {
+  const { t, money } = useLocale(),
+    { user, updateUser } = useAuth();
+  useMeta(t('My trips'));
+  const [params, setParams] = useSearchParams();
+  const tab = tabs.find((k) => k === params.get('tab')) || 'upcoming';
+  const choose = (v: typeof tab) => setParams({ tab: v });
+  const [bookings, list] = useState<BookingRecordDTO[]>([]),
+    [favorites, save] = useState<PropertyItemDTO[]>([]),
+    [reviews, read] = useState<ReviewDTO[]>([]);
+  const [revision, refresh] = useState(0),
+    [error, say] = useState(''),
+    [pending, busy] = useState(false),
+    [confirm, ask] = useState('');
   useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const handleConfirmCancel = async () => {
-    if (!cancelTargetId) return;
-    try {
-      await cabinetApi.cancelBooking(cancelTargetId);
-      setCancelTargetId(null);
-      await loadData();
-    } catch (err: unknown) {
-      const maybeAxios = err as { response?: { data?: { detail?: string } } };
-      alert(maybeAxios?.response?.data?.detail || 'Помилка скасування бронювання');
-    }
-  };
-
-  const handleRemoveFavorite = async (propertyId: string) => {
-    try {
-      await cabinetApi.toggleFavorite(propertyId, true);
-      setFavorites((prev) => prev.filter((item) => item.id !== propertyId));
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  if (!isAuthenticated) {
+    if (!user) return;
+    let active = true;
+    busy(true);
+    say('');
+    ask('');
+    const load = async () => {
+      if (tab === 'favorites') {
+        const data = await cabinetApi.getFavorites();
+        if (active) save(data);
+      } else if (tab === 'reviews') {
+        const r = await api.get('/reviews/my/');
+        if (active) read(r.data);
+      } else if (tab !== 'profile') {
+        const data = await cabinetApi.getMyBookings(tab);
+        if (active) list(data);
+      }
+    };
+    load()
+      .catch((e) => {
+        if (active) say(errorText(e));
+      })
+      .finally(() => {
+        if (active) busy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tab, revision, user?.id]);
+  if (!user)
     return (
-      <div className="mx-auto my-14 max-w-lg rounded-2xl border border-booking-border bg-white p-8 text-center shadow-sm">
-        <Lock className="mx-auto mb-3 h-10 w-10 text-booking-blue" />
-        <h1 className="text-xl font-bold text-gray-900">Особистий кабінет гостя</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Увійдіть у свій акаунт у верхньому меню, щоб переглядати ваші бронювання та обрані об&apos;єкти.
-        </p>
+      <div className="wrap">
+        <button className="btn" onClick={() => window.dispatchEvent(new Event('login'))}>
+          {t('Sign in')}
+        </button>
       </div>
     );
-  }
-
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="mb-6 text-2xl font-extrabold text-gray-900 sm:text-3xl">Особистий кабінет гостя</h1>
-
-      <div className="mb-6 flex gap-8 border-b border-gray-200">
-        <button
-          type="button"
-          onClick={() => setActiveTab('bookings')}
-          className={`flex items-center gap-2 border-b-2 pb-3 text-sm font-semibold transition ${
-            activeTab === 'bookings'
-              ? 'border-booking-blue text-booking-blue'
-              : 'border-transparent text-gray-500 hover:text-gray-800'
-          }`}
-        >
-          <Calendar className="h-4 w-4" />
-          Мої бронювання
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('favorites')}
-          className={`flex items-center gap-2 border-b-2 pb-3 text-sm font-semibold transition ${
-            activeTab === 'favorites'
-              ? 'border-booking-blue text-booking-blue'
-              : 'border-transparent text-gray-500 hover:text-gray-800'
-          }`}
-        >
-          <Heart className="h-4 w-4" />
-          Збережені (Обране)
-        </button>
+    <div className="wrap space-y-5">
+      <h1 className="title">{t('My trips')}</h1>
+      <div className="line tabbar">
+        {tabs.map((k) => (
+          <button key={k} className="chip" aria-pressed={tab === k} onClick={() => choose(k)}>
+            {t(k)}
+          </button>
+        ))}
       </div>
-
-      {activeTab === 'bookings' ? (
-        <div>
-          <div className="mb-6 flex flex-wrap gap-2">
-            {(['active', 'past', 'cancelled'] as const).map((key) => (
-              <button
-                type="button"
-                key={key}
-                onClick={() => setBookingFilter(key)}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                  bookingFilter === key
-                    ? 'bg-booking-blue text-white shadow-sm'
-                    : 'bg-gray-200/80 text-gray-700 hover:bg-gray-300'
-                }`}
-              >
-                {key === 'active' ? 'Активні' : key === 'past' ? 'Минулі' : 'Скасовані'}
-              </button>
+      {error && (
+        <p role="status" className="notice">
+          {t(error)}
+        </p>
+      )}
+      {pending ? (
+        '…'
+      ) : tab === 'profile' ? (
+        <form
+          className="panel fields max-w-lg"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              updateUser(
+                (await api.patch('/users/profile/', Object.fromEntries(new FormData(e.currentTarget))))
+                  .data,
+              );
+              say('Saved');
+            } catch (e) {
+              say(errorText(e));
+            }
+          }}
+        >
+          <strong>{user.email}</strong>
+          {(['first_name', 'last_name', 'phone'] as const).map((k) => (
+            <label key={k}>
+              {t(k)}
+              <input name={k} defaultValue={user[k] || ''} />
+            </label>
+          ))}
+          <button className="btn">{t('Save')}</button>
+        </form>
+      ) : tab === 'favorites' ? (
+        favorites.length ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {favorites.map((p) => (
+              <PropertyCard key={p.id} property={p} onRemove={() => refresh((x) => x + 1)} />
             ))}
           </div>
-
-          {isLoading ? (
-            <div className="h-40 animate-pulse rounded-xl bg-gray-200" />
-          ) : bookings.length === 0 ? (
-            <div className="rounded-xl border border-booking-border bg-white py-12 text-center text-sm text-gray-500">
-              Бронювань у цій категорії поки що немає.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {bookings.map((b) => (
-                <div
-                  key={b.id}
-                  className="flex flex-col items-start justify-between gap-4 rounded-xl border border-booking-border bg-white p-5 shadow-sm md:flex-row md:items-center"
-                >
-                  <div>
-                    <h3
-                      className="cursor-pointer text-lg font-bold text-gray-900 hover:text-booking-blue"
-                      onClick={() => navigate(`/properties/${b.property.id}`)}
-                    >
-                      {b.property.title}
-                    </h3>
-                    <p className="mt-1 text-xs text-gray-500">
-                      {b.property.location.city} • {b.check_in} — {b.check_out} ({b.nights_count}{' '}
-                      ночей) • {b.guests_count} гостей
-                    </p>
-                    <p className="mt-2 text-sm font-extrabold text-booking-blue">
-                      Сума: {Number(b.total_price).toLocaleString()} грн{' '}
-                      <span className="ml-2 rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">
-                        {b.status_display}
-                      </span>
-                    </p>
-                  </div>
-
-                  <div className="flex w-full items-center justify-end gap-3 md:w-auto">
-                    {b.can_cancel && (
-                      <button
-                        type="button"
-                        onClick={() => setCancelTargetId(b.id)}
-                        className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:border-red-400 hover:bg-red-50"
-                      >
-                        Скасувати бронь
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/properties/${b.property.id}`)}
-                      className="text-xs font-semibold text-booking-blue-light hover:underline"
-                    >
-                      Деталі житла
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : isLoading ? (
-        <div className="h-40 animate-pulse rounded-xl bg-gray-200" />
-      ) : favorites.length === 0 ? (
-        <div className="rounded-xl border border-booking-border bg-white py-12 text-center text-sm text-gray-500">
-          У списку Обраного поки немає об&apos;єктів. Натисніть «Зберегти» на картці житла!
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {favorites.map((prop) => (
-            <div key={prop.id} className="relative">
-              <PropertyCard property={prop} />
-              <button
-                type="button"
-                onClick={() => handleRemoveFavorite(prop.id)}
-                className="absolute right-3 top-3 rounded-full bg-white/90 p-2 text-red-600 shadow hover:bg-white"
-                title="Видалити з обраного"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {cancelTargetId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm space-y-4 rounded-xl bg-white p-6 shadow-xl">
-            <div className="flex items-center gap-2 text-red-600">
-              <AlertCircle className="h-6 w-6" />
-              <h3 className="font-bold text-gray-900">Скасувати бронювання?</h3>
-            </div>
-            <p className="text-xs text-gray-600">
-              Заброньовані дати буде негайно звільнено в календарі. Цю дію неможливо скасувати.
-            </p>
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setCancelTargetId(null)}
-                className="rounded-lg px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100"
-              >
-                Назад
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmCancel}
-                className="rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700"
-              >
-                Підтвердити скасування
-              </button>
-            </div>
+        ) : (
+          <div className="panel text-center space-y-4">
+            <p>{t('No favorites')}</p>
+            <Link className="btn" to="/search">
+              {t('Find a place')}
+            </Link>
           </div>
-        </div>
+        )
+      ) : tab === 'reviews' ? (
+        reviews.length ? (
+          reviews.map((r) => (
+            <Link className="panel block" key={r.id} to={'/properties/' + r.property + '#reviews'}>
+              <b>★ {r.rating}/10</b> · {r.comment}
+              <p>{r.owner_reply}</p>
+            </Link>
+          ))
+        ) : (
+          <EmptyState />
+        )
+      ) : bookings.length ? (
+        bookings.map((b) => (
+          <div className="panel line trip" key={b.id}>
+            {b.property.cover_image && (
+              <img className="trip-img" src={photo(b.property.cover_image)!} alt="" />
+            )}
+            <div>
+              <Link className="link" to={'/properties/' + b.property.id}>
+                {b.property.title}
+              </Link>
+              <p className="my-2">
+                {b.check_in} → {b.check_out} · {t('Guests')} {b.guests_count}
+              </p>
+              <b>
+                {money(b.total_price)} · {t(b.status)}
+              </b>
+            </div>
+            {b.can_cancel &&
+              (confirm === b.id ? (
+                <div className="line">
+                  <button className="outline-btn" onClick={() => ask('')}>
+                    {t('Back')}
+                  </button>
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      cabinetApi
+                        .cancelBooking(b.id)
+                        .then(() => {
+                          choose('cancelled');
+                          refresh((x) => x + 1);
+                        })
+                        .catch((e) => say(errorText(e)))
+                    }
+                  >
+                    {t('Confirm cancellation')}
+                  </button>
+                </div>
+              ) : (
+                <button className="outline-btn" onClick={() => ask(b.id)}>
+                  {t('Cancel reservation')}
+                </button>
+              ))}
+            {b.status === 'COMPLETED' && (
+              <Link className="btn" to={'/properties/' + b.property.id + '#reviews'}>
+                {t('Leave a review')}
+              </Link>
+            )}
+          </div>
+        ))
+      ) : (
+        <EmptyState />
       )}
     </div>
   );
 }
-
-export default GuestCabinet;

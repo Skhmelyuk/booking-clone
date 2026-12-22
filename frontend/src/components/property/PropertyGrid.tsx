@@ -1,3 +1,4 @@
+import EmptyState from '../common/EmptyState';
 import type { PropertyItemDTO } from '../../services/propertiesApi';
 import PropertyCard from './PropertyCard';
 
@@ -28,11 +29,7 @@ function PropertyGrid({ properties, loading }: PropertyGridProps) {
   }
 
   if (properties.length === 0) {
-    return (
-      <div className="rounded-xl border border-booking-border bg-white p-10 text-center text-gray-500">
-        Помешкання тимчасово відсутні. Переконайтеся, що бекенд запущено та виконано сідер даних.
-      </div>
-    );
+    return <EmptyState />;
   }
 
   return (

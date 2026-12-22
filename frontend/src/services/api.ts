@@ -1,8 +1,7 @@
 import axios from 'axios';
 import type { AuthResponse, RegisterPayload, User } from '../types/auth';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -22,19 +21,42 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Обробляємо помилку авторизації
+let refreshing: Promise<string> | undefined;
 api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
-      localStorage.removeItem('user_data');
+  (r) => r,
+  async (error) => {
+    const config = error.config;
+    if (error.response?.status !== 401 || !config || config.url?.startsWith('/auth/')) throw error;
+    const refresh = localStorage.getItem('refresh_token');
+    if (refresh && !config.retried) {
+      config.retried = true;
+      try {
+        refreshing ??= axios
+          .post(API_BASE_URL + '/auth/token/refresh/', { refresh })
+          .then((r) => String(r.data.access))
+          .finally(() => {
+            refreshing = undefined;
+          });
+        const access = await refreshing;
+        if (localStorage.getItem('refresh_token') !== refresh) throw error;
+        localStorage.setItem('access_token', access);
+        return api(config);
+      } catch {
+        if (localStorage.getItem('refresh_token') !== refresh) throw error;
+      }
     }
-
-    return Promise.reject(error);
-  }
+    window.dispatchEvent(new Event('session-ended'));
+    throw error;
+  },
 );
+export function errorText(e: unknown) {
+  if (axios.isAxiosError(e) && e.response?.data && typeof e.response.data === 'object') {
+    const first = (value: unknown): string =>
+      value && typeof value === 'object' ? first(Object.values(value)[0]) : String(value || '');
+    return first(e.response.data);
+  }
+  return 'Request failed';
+}
 
 // Методи авторизації
 export const authService = {
