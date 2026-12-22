@@ -1,0 +1,85 @@
+###############################################################################
+# Booking.com 3D Platform - REST Client API Tests (Фаза 4)
+# Тестування модерації, завершених бронювань, верифікованих відгуків і аналітики
+###############################################################################
+
+@baseUrl = http://localhost:8000/api
+@contentType = application/json
+
+### 1. Логін Адміністратора та Власника
+# @name loginAdmin
+POST {{baseUrl}}/auth/token/
+Content-Type: {{contentType}}
+
+{
+  "email": "admin@booking3d.com",
+  "password": "admin12345"
+}
+
+@adminToken = {{loginAdmin.response.body.access}}
+
+###
+# @name loginOwner
+POST {{baseUrl}}/auth/token/
+Content-Type: {{contentType}}
+
+{
+  "email": "owner@booking3d.com",
+  "password": "owner12345"
+}
+
+@ownerToken = {{loginOwner.response.body.access}}
+
+###
+# @name loginUser
+POST {{baseUrl}}/auth/token/
+Content-Type: {{contentType}}
+
+{
+  "email": "user@booking3d.com",
+  "password": "user12345"
+}
+
+@userToken = {{loginUser.response.body.access}}
+
+
+### 2. Розширена статистика адміністратора
+GET {{baseUrl}}/admin/stats/
+Authorization: Bearer {{adminToken}}
+Accept: {{contentType}}
+
+
+### 3. Отримання списку житла та перевірка відгуків
+# @name getCatalog
+GET {{baseUrl}}/properties/
+Accept: {{contentType}}
+
+@propId = {{getCatalog.response.body.results[0].id}}
+
+###
+# @name getReviews
+GET {{baseUrl}}/properties/{{propId}}/reviews/
+Accept: {{contentType}}
+
+@reviewId = {{getReviews.response.body[0].id}}
+
+
+### 4. Відповідь власника на відгук гостя
+PATCH {{baseUrl}}/reviews/{{reviewId}}/reply/
+Authorization: Bearer {{ownerToken}}
+Content-Type: {{contentType}}
+
+{
+  "owner_reply": "Дякуємо за високу оцінку! Будемо раді бачити вас знову у нашому помешканні."
+}
+
+
+### 5. Модерація об'єкта адміністратором
+POST {{baseUrl}}/admin/properties/{{propId}}/moderate/
+Authorization: Bearer {{adminToken}}
+Content-Type: {{contentType}}
+
+{
+  "moderation_status": "APPROVED",
+  "moderation_note": "3D-рендери та опис перевірено."
+}
