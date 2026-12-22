@@ -12,11 +12,11 @@ from apps.properties.models import Property
 
 def recalculate_property_rating(prop: Property) -> None:
     """Перераховує середній рейтинг та кількість відгуків помешкання."""
-    stats = prop.reviews.aggregate(avg=Avg('rating'), cnt=Count('id'))
-    avg_val = stats['avg']
-    prop.rating_avg = Decimal(str(round(avg_val, 2))) if avg_val is not None else Decimal('0.00')
-    prop.reviews_count = stats['cnt'] or 0
-    prop.save(update_fields=['rating_avg', 'reviews_count'])
+    stats = prop.reviews.aggregate(avg=Avg("rating"), cnt=Count("id"))
+    avg_val = stats["avg"]
+    prop.rating_avg = Decimal(str(round(avg_val, 2))) if avg_val is not None else Decimal("0.00")
+    prop.reviews_count = stats["cnt"] or 0
+    prop.save(update_fields=["rating_avg", "reviews_count"])
 
 
 class Review(models.Model):
@@ -24,33 +24,36 @@ class Review(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='reviews',
+        related_name="reviews",
     )
     property = models.ForeignKey(
         Property,
         on_delete=models.CASCADE,
-        related_name='reviews',
+        related_name="reviews",
     )
     booking = models.OneToOneField(
         Booking,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='review',
+        related_name="review",
     )
+    is_verified_stay = models.BooleanField(default=False)
+    owner_reply = models.TextField(blank=True)
+    owner_replied_at = models.DateTimeField(null=True, blank=True)
     rating = models.IntegerField(validators=[MinValueValidator(1), MaxValueValidator(10)])
     comment = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        db_table = 'reviews'
-        unique_together = ('user', 'property')
-        verbose_name = 'Відгук'
-        verbose_name_plural = 'Відгуки'
-        ordering = ['-created_at']
+        db_table = "reviews"
+        unique_together = ("user", "property")
+        verbose_name = "Відгук"
+        verbose_name_plural = "Відгуки"
+        ordering = ["-created_at"]
 
     def __str__(self) -> str:
-        return f'{self.property.title}: {self.rating}/10 ({self.user.email})'
+        return f"{self.property.title}: {self.rating}/10 ({self.user.email})"
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
@@ -67,21 +70,21 @@ class Favorite(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='favorites',
+        related_name="favorites",
     )
     property = models.ForeignKey(
         Property,
         on_delete=models.CASCADE,
-        related_name='favorited_by',
+        related_name="favorited_by",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        db_table = 'favorites'
-        unique_together = ('user', 'property')
-        verbose_name = 'Обране'
-        verbose_name_plural = 'Обрані помешкання'
-        ordering = ['-created_at']
+        db_table = "favorites"
+        unique_together = ("user", "property")
+        verbose_name = "Обране"
+        verbose_name_plural = "Обрані помешкання"
+        ordering = ["-created_at"]
 
     def __str__(self) -> str:
-        return f'{self.user.email} ❤ {self.property.title}'
+        return f"{self.user.email} ❤ {self.property.title}"

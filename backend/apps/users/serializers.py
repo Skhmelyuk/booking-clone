@@ -14,29 +14,29 @@ class UserRegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('id', 'email', 'first_name', 'last_name', 'phone', 'role', 'password', 'password_confirm')
-        read_only_fields = ('id',)
+        fields = ("id", "email", "first_name", "last_name", "phone", "role", "password", "password_confirm")
+        read_only_fields = ("id",)
 
     def validate_role(self, value):
         if value == User.Role.ADMIN:
-            raise serializers.ValidationError('Самостійна реєстрація з роллю ADMIN заборонена.')
+            raise serializers.ValidationError("Самостійна реєстрація з роллю ADMIN заборонена.")
         return value
 
     def validate(self, attrs):
-        if attrs['password'] != attrs['password_confirm']:
-            raise serializers.ValidationError({'password': 'Паролі не співпадають.'})
+        if attrs["password"] != attrs["password_confirm"]:
+            raise serializers.ValidationError({"password": "Паролі не співпадають."})
         return attrs
 
     def create(self, validated_data):
-        validated_data.pop('password_confirm')
+        validated_data.pop("password_confirm")
         return User.objects.create_user(
-            username=validated_data['email'],
-            email=validated_data['email'],
-            password=validated_data['password'],
-            first_name=validated_data.get('first_name', ''),
-            last_name=validated_data.get('last_name', ''),
-            phone=validated_data.get('phone', ''),
-            role=validated_data.get('role', User.Role.USER),
+            username=validated_data["email"],
+            email=validated_data["email"],
+            password=validated_data["password"],
+            first_name=validated_data.get("first_name", ""),
+            last_name=validated_data.get("last_name", ""),
+            phone=validated_data.get("phone", ""),
+            role=validated_data.get("role", User.Role.USER),
         )
 
 
@@ -45,24 +45,30 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         data = super().validate(attrs)
-        data['user'] = {
-            'id': str(self.user.id),
-            'email': self.user.email,
-            'first_name': self.user.first_name,
-            'last_name': self.user.last_name,
-            'phone': self.user.phone,
-            'role': self.user.role,
-            'avatar': self.user.avatar.url if self.user.avatar else None,
+        data["user"] = {
+            "id": str(self.user.id),
+            "email": self.user.email,
+            "first_name": self.user.first_name,
+            "last_name": self.user.last_name,
+            "phone": self.user.phone,
+            "role": self.user.role,
+            "avatar": self.user.avatar.url if self.user.avatar else None,
         }
         return data
+
+
+class PublicUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ("id", "first_name", "last_name", "avatar")
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ('id', 'email', 'first_name', 'last_name', 'phone', 'role', 'avatar', 'created_at')
-        read_only_fields = ('id', 'email', 'role', 'created_at')
+        fields = ("id", "email", "first_name", "last_name", "phone", "role", "avatar", "created_at")
+        read_only_fields = ("id", "email", "role", "created_at")
 
 
 class GoogleAuthSerializer(serializers.Serializer):
-    id_token = serializers.CharField(required=True, help_text='Google OAuth ID Token від клієнта')
+    id_token = serializers.CharField(required=True, help_text="Google OAuth ID Token від клієнта")

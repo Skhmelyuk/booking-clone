@@ -42,7 +42,9 @@ export interface CreateOwnerPropertyPayload {
 }
 
 export const cabinetApi = {
-  getMyBookings: async (filter?: 'active' | 'past' | 'cancelled'): Promise<BookingRecordDTO[]> => {
+  getMyBookings: async (
+    filter?: 'active' | 'past' | 'cancelled' | 'current' | 'upcoming',
+  ): Promise<BookingRecordDTO[]> => {
     const response = await api.get<BookingRecordDTO[]>('/bookings/my/', {
       params: filter ? { filter } : undefined,
     });
@@ -67,9 +69,11 @@ export const cabinetApi = {
     }
   },
 
-  getPropertyCalendar: async (propertyId: string): Promise<Array<{ check_in: string; check_out: string }>> => {
+  getPropertyCalendar: async (
+    propertyId: string,
+  ): Promise<Array<{ check_in: string; check_out: string }>> => {
     const response = await api.get<Array<{ check_in: string; check_out: string }>>(
-      `/properties/${propertyId}/calendar/`
+      `/properties/${propertyId}/calendar/`,
     );
     return response.data;
   },
